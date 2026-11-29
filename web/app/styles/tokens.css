@@ -107,6 +107,11 @@
   /* ---------------------------------------------------- cibles tactiles */
   --cible-min: 44px;
 
+  /* Hauteur reservee a la navigation basse, marge d'ecran comprise. Les barres
+   * collantes des pages s'appuient dessus : sans une valeur unique, chacune
+   * devinerait la hauteur de l'autre. */
+  --barre-basse: calc(3.25rem + env(safe-area-inset-bottom));
+
   /* ---------------------------------------------------- mouvement */
   --duree-courte: 140ms;
   --duree-moyenne: 320ms;

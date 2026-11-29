@@ -178,7 +178,7 @@ useHead({
   /* `minmax(0, 1fr)` et non `auto` : une colonne `auto` est dimensionnée sur le
      contenu le plus large, et un seul enfant trop large élargit toute la page. */
   grid-template-columns: minmax(0, 1fr);
-  min-block-size: 100dvh;
+  min-block-size: calc(100dvh - var(--barre-basse));
   max-inline-size: 40rem;
   margin-inline: auto;
 }
@@ -294,11 +294,13 @@ useHead({
 /* ------------------------------------------------------------ zone du pouce */
 .commandes {
   position: sticky;
-  inset-block-end: 0;
+  /* Au-dessus de la navigation basse, qui est fixe : à `0`, les commandes se
+     seraient rangées derrière elle. La hauteur vient du token, pas d'une mesure
+     recopiée. */
+  inset-block-end: var(--barre-basse);
   display: grid;
   gap: var(--e-3);
   padding-block: var(--e-3);
-  padding-block-end: calc(var(--e-3) + env(safe-area-inset-bottom));
   background: var(--fond);
   border-block-start: 1px solid var(--ligne);
 }

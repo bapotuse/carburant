@@ -111,3 +111,37 @@ describe('tracer', () => {
     }
   })
 })
+
+describe('le mode segments', () => {
+  const trois = [
+    { maj: '2026-11-01T00:00:00Z', prix_eur_l: 1.8 },
+    { maj: '2026-11-02T00:00:00Z', prix_eur_l: 1.9 },
+    { maj: '2026-11-03T00:00:00Z', prix_eur_l: 1.85 },
+  ]
+
+  it('relie les points en droite, sans palier horizontal', () => {
+    const { chemin } = tracer(trois, 300, 100, { mode: 'segments' })
+    // Un `H` ou un `V` signifierait un palier : c'est l'escalier, pas ce mode.
+    expect(chemin).not.toMatch(/[HV]/)
+    expect(chemin.match(/L /g)).toHaveLength(2)
+  })
+
+  it('ne prolonge pas la série jusqu’au bord droit', () => {
+    // L'escalier le fait — le prix court jusqu'à aujourd'hui — et c'est justement ce
+    // qu'une médiane journalière ne permet pas de dire.
+    const segments = tracer(trois, 300, 100, { mode: 'segments' })
+    const escalier = tracer(trois, 300, 100, { jusquA: Date.parse('2026-11-10T00:00:00Z') })
+    expect(segments.points[2]!.x).toBe(300)
+    expect(escalier.chemin.endsWith('H 300')).toBe(true)
+    expect(segments.chemin.endsWith('H 300')).toBe(false)
+  })
+
+  it('garde les mêmes bornes et les mêmes points que l’escalier', () => {
+    // Seul le chemin change : la géométrie des points est la même, sans quoi les
+    // repères et l'axe ne seraient plus en face de la courbe.
+    const a = tracer(trois, 300, 100, { mode: 'segments' })
+    const b = tracer(trois, 300, 100, { mode: 'escalier' })
+    expect(a.bornes).toEqual(b.bornes)
+    expect(a.points.map((p) => [p.x, p.y])).toEqual(b.points.map((p) => [p.x, p.y]))
+  })
+})

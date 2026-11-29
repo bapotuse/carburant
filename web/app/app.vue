@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <a class="evitement" href="#principal">Aller au contenu</a>
-    <NuxtRouteAnnouncer />
+  <NuxtLayout>
     <NuxtPage />
-  </div>
+  </NuxtLayout>
 </template>

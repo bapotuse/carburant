@@ -76,6 +76,14 @@ test('la carte se charge et la feuille se replie', async ({ page }, infos) => {
   await ouvrirAvecPosition(page)
   await attendreLaCarte(page)
 
+  // La capture d'abord : les interactions qui suivent laissent le focus sur la
+  // poignée, et l'anneau de focus — correct dans l'usage — n'a rien à faire sur une
+  // maquette qu'on soumet à Baptiste.
+  await page.screenshot({
+    path: join(await dossier(), `carte-${infos.project.name}.png`),
+    fullPage: false,
+  })
+
   // Deux mises en page, deux propriétés — et non un test qu'on saute sur l'une
   // d'elles. En dessous de 60rem la liste est une feuille qui se replie ; au-delà
   // c'est un panneau fixe à côté de la carte, et replier n'a plus de sens.
@@ -101,11 +109,6 @@ test('la carte se charge et la feuille se replie', async ({ page }, infos) => {
     await expect(poignee).toHaveAttribute('aria-expanded', 'false')
     await poignee.click()
   }
-
-  await page.screenshot({
-    path: join(await dossier(), `carte-${infos.project.name}.png`),
-    fullPage: false,
-  })
 
   expect(plaintes, plaintes.join('\n')).toEqual([])
 })

@@ -30,6 +30,19 @@ export type Fiche =
 export type PrixFiche = NonNullable<Fiche['prix']>[number]
 export type EnseigneTrouvee = NonNullable<Fiche['enseigne']>
 
+export type Tendance =
+  Chemins['/v1/tendances']['get']['responses']['200']['content']['application/json']
+export type PointTendance = NonNullable<Tendance['points']>[number]
+
+export type Departements =
+  Chemins['/v1/departements']['get']['responses']['200']['content']['application/json']
+export type Departement = NonNullable<Departements['departements']>[number]
+
+export type Empreinte =
+  Chemins['/v1/empreinte']['get']['responses']['200']['content']['application/json']
+export type Comparaison =
+  Chemins['/v1/empreinte/comparaison']['get']['responses']['200']['content']['application/json']
+
 export type Historique =
   Chemins['/v1/stations/{station_id}/historique']['get']['responses']['200']['content']['application/json']
 export type Changement = NonNullable<Historique['changements']>[number]
@@ -148,4 +161,43 @@ export function historique(
   }
   if (options.carburant) parametres.carburant = options.carburant
   return appeler<Historique>(`/v1/stations/${id}/historique`, parametres)
+}
+
+/**
+ * L'évolution du prix médian d'un carburant, jour par jour.
+ *
+ * `departement` et `reseau` s'excluent : l'API refuse les deux ensemble, et la page
+ * ne propose donc qu'un découpage à la fois.
+ */
+export function tendances(options: {
+  carburant: string
+  jours?: number
+  departement?: string
+  reseau?: 'autoroute' | 'route'
+}): Promise<Tendance> {
+  const parametres: Record<string, string> = {
+    carburant: options.carburant,
+    jours: String(options.jours ?? 90),
+  }
+  if (options.departement) parametres.departement = options.departement
+  else if (options.reseau) parametres.reseau = options.reseau
+  return appeler<Tendance>('/v1/tendances', parametres)
+}
+
+/** L'empreinte carbone d'un plein, avec sa source et sa version. */
+export function empreinte(carburant: string, litres: number): Promise<Empreinte> {
+  return appeler<Empreinte>('/v1/empreinte', {
+    carburant,
+    litres: String(litres),
+  })
+}
+
+/** Les six carburants comparés pour un même volume, du moins au plus émetteur. */
+export function empreinteComparaison(litres: number): Promise<Comparaison> {
+  return appeler<Comparaison>('/v1/empreinte/comparaison', { litres: String(litres) })
+}
+
+/** Les departements sur lesquels une serie peut porter, lus dans les stations. */
+export function departements(): Promise<Departements> {
+  return appeler<Departements>('/v1/departements', {})
 }

@@ -27,16 +27,34 @@ DELAI: Final = 40.0
 
 # Le catalogue ouvert de l'Etat. On y cherche le tarif d'accise plutot que de le
 # recopier : un tarif change chaque annee, un jeu de donnees se reinterroge.
-DATA_GOUV: Final = "https://www.data.gouv.fr/api/1/datasets/"
-RECHERCHES: Final = (
-    "accise produits energetiques",
-    "TICPE tarif",
-    "prix carburants taxes",
+# Deux API coexistent sur data.gouv.fr : la v1 et la v2, qui n'ont ni la meme
+# adresse ni la meme forme de reponse. La v1 a rendu zero resultat au premier essai,
+# ce qui ne veut pas dire qu'il n'y a rien : on interroge les deux.
+CATALOGUES: Final = (
+    ("v1", "https://www.data.gouv.fr/api/1/datasets/"),
+    ("v2", "https://www.data.gouv.fr/api/2/datasets/search/"),
 )
+RECHERCHES: Final = ("accise", "TICPE", "carburants taxes", "prix carburants")
 
 # Le bulletin petrolier hebdomadaire de la Commission : prix avec et sans taxes, par
 # Etat membre et par produit. C'est la seule source qui donne les deux cote a cote.
 BULLETIN: Final = "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en"
+
+# Le fichier d'historique repere au premier passage. On le lit pour voir s'il porte
+# le detail accise / TVA ou seulement le total des taxes.
+HISTORIQUE: Final = (
+    "https://energy.ec.europa.eu/document/download/"
+    "906e60ca-8b6a-44e7-8589-652854d2fd3f_en"
+    "?filename=Weekly_Oil_Bulletin_Prices_History_maticni_4web.xlsx"
+)
+
+# Autres sources officielles francaises a tester. Legifrance a rendu 403 meme depuis
+# un runner : son antirobot refuse. On regarde ailleurs.
+AUTRES: Final = (
+    "https://www.douane.gouv.fr/la-douane/opendata",
+    "https://www.ecologie.gouv.fr/prix-produits-petroliers",
+    "https://www.economie.gouv.fr/cedef/fiscalite-des-carburants",
+)
 
 # La recherche Legifrance, pour retrouver l'article du code des impositions sur les
 # biens et services qui porte les tarifs.
@@ -61,24 +79,31 @@ def obtenir(client: httpx.Client, url: str, **kwargs: Any) -> httpx.Response | N
 def catalogue(client: httpx.Client) -> None:
     """Ce que le catalogue ouvert de l'Etat propose sur la fiscalite des carburants."""
     titre("data.gouv.fr — jeux de donnees candidats")
-    for requete in RECHERCHES:
-        print(f"\n-- recherche : « {requete} »", flush=True)
-        reponse = obtenir(
-            client, DATA_GOUV, params={"q": requete, "page_size": 5, "sort": "-followers"}
-        )
-        if reponse is None or reponse.status_code != 200:
-            continue
-        for jeu in reponse.json().get("data", []):
-            print(f"\n  * {jeu.get('title')}", flush=True)
-            print(f"    {jeu.get('page')}", flush=True)
-            org = (jeu.get("organization") or {}).get("name")
-            print(f"    organisation : {org} | maj : {jeu.get('last_update')}", flush=True)
-            for ressource in (jeu.get("resources") or [])[:4]:
-                print(
-                    f"      - [{ressource.get('format')}] {ressource.get('title')}\n"
-                    f"        {ressource.get('url')}",
-                    flush=True,
-                )
+    for version, adresse in CATALOGUES:
+        for requete in RECHERCHES:
+            print(f"\n-- {version} : « {requete} »", flush=True)
+            reponse = obtenir(client, adresse, params={"q": requete, "page_size": 5})
+            if reponse is None or reponse.status_code != 200:
+                continue
+            charge = reponse.json()
+            jeux = charge.get("data") or charge.get("results") or []
+            if not jeux:
+                print(f"    aucun resultat (cles : {sorted(charge)})", flush=True)
+            _afficher(jeux)
+
+
+def _afficher(jeux: list[dict[str, Any]]) -> None:
+    for jeu in jeux:
+        print(f"\n  * {jeu.get('title')}", flush=True)
+        print(f"    {jeu.get('page')}", flush=True)
+        org = (jeu.get("organization") or {}).get("name")
+        print(f"    organisation : {org} | maj : {jeu.get('last_update')}", flush=True)
+        for ressource in (jeu.get("resources") or [])[:4]:
+            print(
+                f"      - [{ressource.get('format')}] {ressource.get('title')}\n"
+                f"        {ressource.get('url')}",
+                flush=True,
+            )
 
 
 def bulletin(client: httpx.Client) -> None:
@@ -113,11 +138,79 @@ def legifrance(client: httpx.Client) -> None:
     print(f"  articles cites dans la page : {articles or 'aucun'}", flush=True)
 
 
+def _lire_xlsx(contenu: bytes, lignes_max: int = 12) -> list[list[str]]:
+    """Les premieres lignes de la premiere feuille d'un xlsx, sans dependance.
+
+    `openpyxl` ferait cela en trois lignes, mais ajouter une dependance au projet
+    pour un script de reconnaissance ne se justifie pas (`CLAUDE.md`). Un xlsx est
+    un zip de XML : la bibliotheque standard suffit a en lire l'en-tete.
+    """
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    espace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(contenu)) as archive:
+        noms = [n for n in archive.namelist() if n.startswith("xl/worksheets/sheet")]
+        if not noms:
+            return []
+        partagees: list[str] = []
+        if "xl/sharedStrings.xml" in archive.namelist():
+            racine = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+            partagees = ["".join(n.itertext()) for n in racine.findall(f"{espace}si")]
+        feuille = ET.fromstring(archive.read(sorted(noms)[0]))
+        lignes: list[list[str]] = []
+        for ligne in feuille.iter(f"{espace}row"):
+            cellules: list[str] = []
+            for cellule in ligne.findall(f"{espace}c"):
+                valeur = cellule.find(f"{espace}v")
+                texte = valeur.text or "" if valeur is not None else ""
+                if cellule.get("t") == "s" and texte.isdigit():
+                    texte = partagees[int(texte)]
+                cellules.append(texte)
+            lignes.append(cellules)
+            if len(lignes) >= lignes_max:
+                break
+        return lignes
+
+
+def historique(client: httpx.Client) -> None:
+    """L'historique du bulletin porte-t-il le detail accise / TVA, ou le seul total ?"""
+    titre("Commission europeenne — structure du fichier d'historique")
+    reponse = obtenir(client, HISTORIQUE)
+    if reponse is None or reponse.status_code != 200:
+        return
+    try:
+        lignes = _lire_xlsx(reponse.content)
+    except Exception as erreur:  # un rapport muet n'est pas un rapport
+        print(f"  lecture impossible : {type(erreur).__name__} {erreur}", flush=True)
+        return
+    for numero, ligne in enumerate(lignes, start=1):
+        print(f"  {numero:>3} | {' | '.join(c[:28] for c in ligne[:12])}", flush=True)
+
+
+def autres(client: httpx.Client) -> None:
+    """Les autres pages officielles repondent-elles a un robot ?"""
+    titre("Autres sources officielles — joignables ?")
+    for url in AUTRES:
+        reponse = obtenir(client, url)
+        if reponse is None or reponse.status_code != 200:
+            continue
+        # On signale seulement les liens de fichiers : c'est ce qui se cite.
+        fichiers = sorted(
+            set(re.findall(r'href="([^"]+\.(?:xlsx|xls|csv|pdf))"', reponse.text, re.IGNORECASE))
+        )[:10]
+        for fichier in fichiers:
+            print(f"    - {fichier}", flush=True)
+
+
 def principal() -> int:
     entetes = {"User-Agent": AGENT, "Accept-Language": "fr"}
     with httpx.Client(timeout=DELAI, follow_redirects=True, headers=entetes) as client:
         catalogue(client)
         bulletin(client)
+        historique(client)
+        autres(client)
         legifrance(client)
     titre("fin de la reconnaissance")
     print(

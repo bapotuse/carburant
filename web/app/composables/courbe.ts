@@ -65,15 +65,27 @@ export function bornes(prix: readonly number[], plageMinimale = 0.02): Bornes {
  * cette fonction ne devine pas l'ordre, parce qu'une courbe tracée à l'envers est
  * exactement le genre d'erreur qui ne se voit pas.
  *
- * Le tracé est **en escalier** et non lissé, parce que c'est ce que la donnée dit : un
- * prix ne glisse pas d'une valeur à l'autre, il change d'un coup et reste. Une courbe
- * lissée inventerait des prix intermédiaires qui n'ont jamais été affichés.
+ * Deux modes, et le choix dit ce qu'est la donnée.
+ *
+ * `escalier` (par défaut) pour l'historique d'une station : un prix ne glisse pas
+ * d'une valeur à l'autre, il change d'un coup et reste. Une courbe lissée
+ * inventerait des prix intermédiaires qui n'ont jamais été affichés, et le palier de
+ * droite montre depuis quand le prix actuel n'a pas bougé.
+ *
+ * `segments` pour une série de **médianes journalières** : chaque point est une
+ * mesure du jour, pas une valeur en vigueur jusqu'au point suivant. Un escalier y
+ * affirmerait que la médiane du 3 est restée celle du 3 jusqu'au 4 ; et la série ne
+ * court pas jusqu'au bord droit, parce qu'une médiane journalière ne dit rien du
+ * lendemain.
+ *
+ * Jamais de lissage dans aucun des deux : une courbe de Bézier inventerait des
+ * valeurs entre les points.
  */
 export function tracer(
   points: readonly PointPrix[],
   largeur: number,
   hauteur: number,
-  options: { plageMinimale?: number; jusquA?: number } = {},
+  options: { plageMinimale?: number; jusquA?: number; mode?: 'escalier' | 'segments' } = {},
 ): Tracee {
   const limites = bornes(
     points.map((p) => p.prix_eur_l),
@@ -103,17 +115,23 @@ export function tracer(
     return { x, y, point }
   })
 
+  const escalier = (options.mode ?? 'escalier') === 'escalier'
   const morceaux: string[] = [`M ${arrondi(places[0]!.x)} ${arrondi(places[0]!.y)}`]
   for (let i = 1; i < places.length; i += 1) {
     const precedent = places[i - 1]!
     const actuel = places[i]!
-    // L'escalier : on avance à l'horizontale au prix précédent, puis on saute.
-    morceaux.push(`H ${arrondi(actuel.x)}`)
-    if (actuel.y !== precedent.y) morceaux.push(`V ${arrondi(actuel.y)}`)
+    if (escalier) {
+      // L'escalier : on avance à l'horizontale au prix précédent, puis on saute.
+      morceaux.push(`H ${arrondi(actuel.x)}`)
+      if (actuel.y !== precedent.y) morceaux.push(`V ${arrondi(actuel.y)}`)
+    } else {
+      morceaux.push(`L ${arrondi(actuel.x)} ${arrondi(actuel.y)}`)
+    }
   }
-  // Le dernier prix court jusqu'au bord droit : il est encore en vigueur aujourd'hui.
-  const bordDroit = arrondi(largeur)
-  if (places[places.length - 1]!.x < largeur) morceaux.push(`H ${bordDroit}`)
+  // En escalier, le dernier prix court jusqu'au bord droit : il est encore en
+  // vigueur aujourd'hui. En segments, non : une médiane du jour ne dit rien du
+  // lendemain, et prolonger le trait serait une affirmation de plus que la donnée.
+  if (escalier && places[places.length - 1]!.x < largeur) morceaux.push(`H ${arrondi(largeur)}`)
 
   const chemin = morceaux.join(' ')
   const aplat = `${chemin} V ${arrondi(hauteur)} H ${arrondi(places[0]!.x)} Z`

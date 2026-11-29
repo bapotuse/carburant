@@ -80,6 +80,19 @@ export function co2Kg(kg: number): string {
   return `${normaliserEspaces(valeur)}${INSECABLE_ETROITE}kg${INSECABLE_ETROITE}CO2e`
 }
 
+/**
+ * Un nombre à `decimales` décimales, milliers groupés, espaces normalisées.
+ *
+ * Les helpers spécialisés (`prixLitre`, `co2Kg`, `distanceKm`) portent leur unité et
+ * leur règle d'arrondi ; celui-ci sert quand l'unité est écrite à côté, par exemple
+ * un grand chiffre suivi de son unité dans une autre taille.
+ */
+export function nombre(valeur: number, decimales = 0): string {
+  return normaliserEspaces(
+    nombreFr({ minimumFractionDigits: decimales, maximumFractionDigits: decimales }).format(valeur),
+  )
+}
+
 /** Un entier, milliers groupés. */
 export function entier(valeur: number): string {
   return normaliserEspaces(nombreFr({ maximumFractionDigits: 0 }).format(valeur))
@@ -146,6 +159,17 @@ export const LIBELLES_CARBURANT: Record<CodeCarburant, string> = {
   sp98: 'SP98',
   e85: 'E85',
   gplc: 'GPLc',
+}
+
+/**
+ * Ce code vient-il bien des six du flux ?
+ *
+ * Les réponses de l'API sont typées `string` : rien n'empêche un septième carburant
+ * d'apparaître un jour. Les composants qui dépendent d'une couleur et d'une forme
+ * par code ont besoin de la garantie, pas d'une conversion de type qui la suppose.
+ */
+export function estCodeCarburant(code: string): code is CodeCarburant {
+  return code in LIBELLES_CARBURANT
 }
 
 /** Le nom lisible d'un code, ou le code lui-même s'il est inconnu. */

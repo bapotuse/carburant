@@ -7,10 +7,14 @@
  * 1. **L'axe vertical ne part pas de zéro**, sinon une variation de 1,80 à 2,10 EUR
  *    devient une ligne droite. Il est donc annoté avec ses deux bornes, pour qu'on
  *    sache de quelle amplitude on parle.
- * 2. **Le tracé est en escalier**, pas lissé : un prix change d'un coup et reste. Une
- *    courbe lissée inventerait des prix intermédiaires qui n'ont jamais été affichés.
- * 3. **L'axe horizontal va jusqu'à maintenant**, pas jusqu'au dernier changement. Le
- *    plat de droite se lit alors directement : « ce prix n'a pas bougé depuis ».
+ * 2. **Le tracé n'est jamais lissé.** Deux formes, selon ce qu'est la donnée : en
+ *    escalier pour une suite de changements de prix — un prix change d'un coup et
+ *    reste —, en segments droits pour une suite de médianes journalières, où chaque
+ *    point est la mesure d'un jour et non une valeur en vigueur jusqu'au suivant.
+ * 3. **L'axe horizontal va jusqu'à maintenant** pour une suite de changements : le
+ *    plat de droite se lit alors « ce prix n'a pas bougé depuis ». Pour une série
+ *    journalière, il s'arrête au dernier jour mesuré, parce qu'une médiane du jour
+ *    ne dit rien du lendemain.
  *
  * La géométrie vit dans `composables/courbe.ts`, en fonctions pures et testées : une
  * erreur de géométrie produit une courbe qui a l'air correcte, et aucune capture
@@ -23,20 +27,34 @@ const {
   points,
   carburant,
   titre = 'Historique du prix',
+  serie = 'changements',
 } = defineProps<{
   /** Du plus ancien au plus récent. L'appelant inverse ce que rend l'API. */
   points: PointPrix[]
   /** Code du carburant, pour la couleur. */
   carburant: string
   titre?: string
+  /**
+   * Ce qu'est un point : un `changement` de prix d'une station, ou la médiane d'un
+   * `jour`. Décide du tracé, de la fin de l'axe et de ce qui est dit quand il n'y a
+   * pas de quoi tracer.
+   */
+  serie?: 'changements' | 'journaliere'
 }>()
+
+const journaliere = computed(() => serie === 'journaliere')
 
 /** Repère interne du SVG. Il s'étire par `viewBox`, donc ces valeurs sont libres. */
 const LARGEUR = 320
 const HAUTEUR = 96
 
 const maintenant = useState('courbe-maintenant', () => Date.now())
-const tracee = computed(() => tracer(points, LARGEUR, HAUTEUR, { jusquA: maintenant.value }))
+const tracee = computed(() =>
+  tracer(points, LARGEUR, HAUTEUR, {
+    jusquA: journaliere.value ? undefined : maintenant.value,
+    mode: journaliere.value ? 'segments' : 'escalier',
+  }),
+)
 
 const premier = computed(() => points[0])
 const dernier = computed(() => points[points.length - 1])
@@ -49,15 +67,29 @@ const dernier = computed(() => points[points.length - 1])
  * la liste des points, illisible à l'oreille.
  */
 const resume = computed(() => {
-  if (points.length === 0) return 'Aucun changement de prix enregistré sur la période.'
-  if (points.length === 1) {
-    return `Un seul prix connu, ${prixLitre(points[0]!.prix_eur_l)}, inchangé depuis le ${dateCourte(new Date(points[0]!.maj))}.`
-  }
+  if (points.length === 0) return vide.value
+  if (points.length === 1) return vide.value
   const bas = prixLitre(tracee.value.bornes.bas)
   const haut = prixLitre(tracee.value.bornes.haut)
   const depuis = premier.value ? dateCourte(new Date(premier.value.maj)) : ''
-  const nombre = points.length === 1 ? 'un seul changement' : `${points.length} changements`
-  return `Prix du ${carburant} depuis le ${depuis} : ${nombre} de prix, entre ${bas} et ${haut} le litre. Prix actuel : ${prixLitre(dernier.value!.prix_eur_l)}.`
+  const nombre = journaliere.value
+    ? `${points.length} jours mesurés`
+    : `${points.length} changements de prix`
+  const fin = journaliere.value ? 'Dernière médiane' : 'Prix actuel'
+  return `Prix du ${carburant} depuis le ${depuis} : ${nombre}, entre ${bas} et ${haut} le litre. ${fin} : ${prixLitre(dernier.value!.prix_eur_l)}.`
+})
+
+/** Ce qu'on écrit quand il n'y a pas de quoi tracer : une phrase, pas une bande plate. */
+const vide = computed(() => {
+  if (points.length === 0) {
+    return journaliere.value
+      ? 'Aucun jour mesuré sur la période.'
+      : 'Aucun changement de prix enregistré sur la période.'
+  }
+  const jour = dateCourte(new Date(points[0]!.maj))
+  return journaliere.value
+    ? `Un seul jour mesuré, le ${jour} : ${prixLitre(points[0]!.prix_eur_l)}. Il en faut deux pour une courbe.`
+    : `Un seul prix connu depuis le ${jour} : ce prix n'a pas bougé depuis.`
 })
 </script>
 
@@ -68,13 +100,7 @@ const resume = computed(() => {
     <!-- Un seul point ne fait pas une courbe : le tracé serait une bande plate qui
          ressemble a une panne d'affichage. On le dit en une phrase. Constate sur la
          capture du Jalon 5, avec une base ne contenant qu'une collecte. -->
-    <p v-if="points.length < 2" class="courbe__vide">
-      {{
-        points.length === 0
-          ? 'Aucun changement de prix enregistré sur la période.'
-          : `Un seul prix connu depuis le ${dateCourte(new Date(points[0]!.maj))} : ce prix n'a pas bougé depuis.`
-      }}
-    </p>
+    <p v-if="points.length < 2" class="courbe__vide">{{ vide }}</p>
 
     <template v-else>
       <svg
@@ -96,7 +122,9 @@ const resume = computed(() => {
       </div>
       <div class="courbe__temps">
         <span>{{ premier ? dateCourte(new Date(premier.maj)) : '' }}</span>
-        <span>aujourd'hui</span>
+        <span>{{
+          journaliere ? (dernier ? dateCourte(new Date(dernier.maj)) : '') : "aujourd'hui"
+        }}</span>
       </div>
     </template>
   </figure>

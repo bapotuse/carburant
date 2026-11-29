@@ -9,6 +9,7 @@ import {
   entier,
   euros,
   litres,
+  nombre,
   prixLitre,
 } from '../../app/composables/formats'
 
@@ -116,4 +117,18 @@ describe('aucun format ne laisse passer une espace ordinaire avant son unité', 
       expect(rendu).toContain(FINE)
     },
   )
+})
+
+describe('nombre', () => {
+  it('groupe les milliers avec une espace insécable', () => {
+    // Le séparateur de `Intl` en fr-FR est une espace insécable étroite : un test
+    // qui chercherait une espace ordinaire passerait à côté.
+    expect(nombre(9282)).toBe('9 282')
+  })
+
+  it('tient le nombre de décimales demandé, même à zéro', () => {
+    expect(nombre(155, 1)).toBe('155,0')
+    expect(nombre(1.5, 0)).toBe('2')
+    expect(nombre(3.1, 2)).toBe('3,10')
+  })
 })

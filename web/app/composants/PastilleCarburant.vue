@@ -8,25 +8,20 @@
  * de contraste de 4,5:1 rend les six couleurs quasi iso-luminantes : ce sont alors la
  * forme et le libelle qui font tout le travail.
  */
-type Code = 'gazole' | 'sp95' | 'e10' | 'sp98' | 'e85' | 'gplc'
+import { LIBELLES_CARBURANT, type CodeCarburant } from '../composables/formats'
 
 const { code, libelleVisible = true } = defineProps<{
-  code: Code
+  code: CodeCarburant
   /** Masque le libelle visuellement, en le gardant pour les lecteurs d'ecran. */
   libelleVisible?: boolean
 }>()
 
-const LIBELLES: Record<Code, string> = {
-  gazole: 'Gazole',
-  sp95: 'SP95',
-  e10: 'SP95-E10',
-  sp98: 'SP98',
-  e85: 'E85',
-  gplc: 'GPLc',
-}
+// La table des libellés vit dans `composables/formats.ts`. Elle était recopiée ici,
+// et le commentaire de l'autre fichier affirmait déjà le contraire : deux tables
+// finissent toujours par diverger.
 
 /** Forme EN 16942 : B7 en carre, les essences en cercle, le GPL en losange. */
-const FORMES: Record<Code, 'cercle' | 'carre' | 'losange'> = {
+const FORMES: Record<CodeCarburant, 'cercle' | 'carre' | 'losange'> = {
   gazole: 'carre',
   sp95: 'cercle',
   e10: 'cercle',
@@ -35,7 +30,7 @@ const FORMES: Record<Code, 'cercle' | 'carre' | 'losange'> = {
   gplc: 'losange',
 }
 
-const libelle = computed(() => LIBELLES[code])
+const libelle = computed(() => LIBELLES_CARBURANT[code])
 const forme = computed(() => FORMES[code])
 /** Le token de couleur du carburant, injecte comme custom property locale. */
 const couleur = computed(() => ({ '--couleur': `var(--carburant-${code})` }))

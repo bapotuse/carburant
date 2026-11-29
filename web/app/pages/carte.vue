@@ -154,7 +154,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
      est repliée, la carte gagne la place. */
   grid-template-rows: 1fr auto;
   grid-template-columns: minmax(0, 1fr);
-  block-size: 100dvh;
+  /* La hauteur visible moins la navigation basse, qui est fixe. */
+  block-size: calc(100dvh - var(--barre-basse));
   max-inline-size: 40rem;
   margin-inline: auto;
 }
@@ -169,7 +170,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
   grid-template-rows: auto 1fr auto;
   min-block-size: 0;
   /* Repliée, la feuille ne montre que sa poignée et ses commandes. */
-  max-block-size: 60dvh;
+  max-block-size: calc(60dvh - var(--barre-basse) / 2);
   background: var(--fond);
   border-radius: var(--rayon-feuille);
   box-shadow: var(--ombre-feuille);
