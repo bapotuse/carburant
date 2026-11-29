@@ -1,0 +1,74 @@
+name: Composition du prix
+
+# Recupere la composition d'un litre (produit, accise, TVA) sur le VPS.
+#
+# Declenchement manuel, et pas a chaque deploiement : le bulletin petrolier de la
+# Commission est **hebdomadaire**, interroger plus souvent ne rendrait jamais une
+# donnee nouvelle, et le classeur pese 4,5 Mo.
+#
+# Pourquoi sur le VPS et pas depuis un runner : la commande doit ecrire dans la base
+# de production. Et pourquoi pas depuis l'environnement de developpement : la
+# politique reseau n'autorise que les hotes du projet, et `energy.ec.europa.eu` y
+# repond 403.
+#
+# L'operation est idempotente : relancer la meme semaine n'ajoute aucune ligne.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Le bulletin parait le lundi. On passe le mardi matin, une fois.
+    - cron: '17 6 * * 2'
+
+concurrency:
+  group: fiscalite
+  cancel-in-progress: false
+
+jobs:
+  charger:
+    name: Charger la composition du prix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Preparer la cle ssh
+        env:
+          CLE: ${{ secrets.VPS_CLE_PRIVEE }}
+          HOTE: ${{ secrets.VPS_HOST }}
+        run: |
+          set -eu
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          {
+            echo 'Host vps-carburant'
+            echo "  HostName $HOTE"
+            echo "  User ${{ secrets.VPS_USER }}"
+            echo '  IdentityFile ~/.ssh/deploiement'
+            echo '  IdentitiesOnly yes'
+            echo '  StrictHostKeyChecking accept-new'
+            echo '  ConnectTimeout 15'
+            echo '  ServerAliveInterval 30'
+            echo '  ServerAliveCountMax 10'
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+      - name: Charger
+        run: |
+          ssh vps-carburant "cd /opt/carburant && sudo docker compose -f compose.prod.yaml \
+            run --rm --no-deps etl etl fiscalite"
+
+      - name: Ce que ca donne
+        if: always()
+        run: |
+          ssh vps-carburant "cd /opt/carburant && sudo docker compose -f compose.prod.yaml \
+            exec -T db psql -U carburant -c \"
+              SELECT carburant, semaine, prix_ttc_eur_l, accise_eur_l, tva_taux,
+                     ecart_centimes
+                FROM marts.composition_prix_courante
+               ORDER BY carburant;
+            \""
+
+      - name: Effacer la cle
+        if: always()
+        run: rm -f ~/.ssh/deploiement ~/.ssh/config

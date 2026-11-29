@@ -42,6 +42,11 @@ export default defineNuxtConfig({
         },
       ],
       link: [
+        // Le site est installable : manifeste, icones, et un service worker
+        // enregistre par `app/plugins/pwa.client.ts`.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/icones/favicon-32.png' },
+        { rel: 'apple-touch-icon', href: '/icones/icone-192.png' },
         // Seule la police des prix est prechargee : les autres arrivent en `swap`.
         // La paire retenue apres validation remplacera celle-ci.
         {

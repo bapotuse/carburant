@@ -16,10 +16,10 @@
  */
 import {
   type Departement,
-  ErreurAPI,
-  ErreurReseau,
   type PointTendance,
+  type Tendance,
   departements as lireDepartements,
+  messageErreur,
   tendances,
 } from '../composables/api'
 import {
@@ -45,30 +45,32 @@ const jours = ref<number>(90)
 const decoupage = ref('')
 
 const listeDepartements = ref<Departement[]>([])
-const erreur = ref<string | null>(null)
 
-const { data: serie, status } = await useAsyncData(
+// Le message d'erreur voyage avec la donnée : un `ref` posé pendant le rendu
+// serveur resterait vide côté client, et l'hydratation ne correspondrait plus.
+const { data, status } = await useAsyncData<{ serie: Tendance | null; erreur: string | null }>(
   () => `tendance-${carburant.value}-${jours.value}-${decoupage.value}`,
   async () => {
-    erreur.value = null
     const [sorte, valeur] = decoupage.value ? decoupage.value.split(':') : ['', '']
     try {
-      return await tendances({
-        carburant: carburant.value,
-        jours: jours.value,
-        departement: sorte === 'd' ? valeur : undefined,
-        reseau: sorte === 'r' ? (valeur as 'autoroute' | 'route') : undefined,
-      })
+      return {
+        serie: await tendances({
+          carburant: carburant.value,
+          jours: jours.value,
+          departement: sorte === 'd' ? valeur : undefined,
+          reseau: sorte === 'r' ? (valeur as 'autoroute' | 'route') : undefined,
+        }),
+        erreur: null,
+      }
     } catch (e) {
-      erreur.value =
-        e instanceof ErreurAPI || e instanceof ErreurReseau
-          ? e.message
-          : "Quelque chose n'a pas fonctionné. Réessayez dans un instant."
-      return null
+      return { serie: null, erreur: messageErreur(e) }
     }
   },
   { watch: [carburant, jours, decoupage] },
 )
+
+const serie = computed(() => data.value?.serie ?? null)
+const erreur = computed(() => data.value?.erreur ?? null)
 
 // La liste des départements est servie par l'API, qui la lit dans les stations : pas
 // de table recopiée à la main qui proposerait un découpage sans donnée derrière.

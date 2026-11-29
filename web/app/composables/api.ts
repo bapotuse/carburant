@@ -34,6 +34,10 @@ export type Tendance =
   Chemins['/v1/tendances']['get']['responses']['200']['content']['application/json']
 export type PointTendance = NonNullable<Tendance['points']>[number]
 
+export type Composition =
+  Chemins['/v1/composition-prix']['get']['responses']['200']['content']['application/json']
+export type CompositionCarburant = NonNullable<Composition['compositions']>[number]
+
 export type Departements =
   Chemins['/v1/departements']['get']['responses']['200']['content']['application/json']
 export type Departement = NonNullable<Departements['departements']>[number]
@@ -200,4 +204,26 @@ export function empreinteComparaison(litres: number): Promise<Comparaison> {
 /** Les departements sur lesquels une serie peut porter, lus dans les stations. */
 export function departements(): Promise<Departements> {
   return appeler<Departements>('/v1/departements', {})
+}
+
+/** La composition d'un litre : produit, accise, TVA. Hebdomadaire. */
+export function composition(): Promise<Composition> {
+  return appeler<Composition>('/v1/composition-prix', {})
+}
+
+/**
+ * Le message à montrer pour une erreur d'appel.
+ *
+ * Les `detail` de l'API sont rédigés pour être affichés tels quels ; tout le reste
+ * reçoit une phrase neutre, parce qu'une pile d'appels n'aide personne.
+ *
+ * **À renvoyer depuis le gestionnaire de `useAsyncData`, jamais à poser dans un
+ * `ref` depuis ce gestionnaire** : seul ce que le gestionnaire renvoie voyage du
+ * serveur au navigateur. Un `ref` posé pendant le rendu serveur reste vide côté
+ * client, et Vue signale « Hydration completed but contains mismatches ».
+ */
+export function messageErreur(erreur: unknown): string {
+  return erreur instanceof ErreurAPI || erreur instanceof ErreurReseau
+    ? erreur.message
+    : "Quelque chose n'a pas fonctionné. Réessayez dans un instant."
 }

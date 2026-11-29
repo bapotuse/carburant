@@ -9,6 +9,7 @@ consistera a envelopper ces fonctions, sans les reecrire.
     etl refresh              rafraichit les vues materialisees et snapshot_prix_jour
     etl qualite              rejoue les controles qualite sur la derniere collecte
     etl facteurs             recupere les facteurs d emission de la Base Carbone
+    etl fiscalite            recupere la composition d un litre (Commission UE)
     etl enseignes            rapproche les enseignes d OpenStreetMap
 """
 
@@ -69,6 +70,8 @@ def _parseur() -> argparse.ArgumentParser:
     # Pas dans la boucle de quinze minutes non plus : OSM bouge lentement, et
     # Overpass est un service beneficiaire qu'on n'interroge pas en continu.
     sous.add_parser("enseignes", help="rapproche les enseignes d OpenStreetMap")
+    # Le bulletin petrolier est hebdomadaire : une fois par semaine suffit.
+    sous.add_parser("fiscalite", help="recupere la composition d un litre (Commission UE)")
     return parseur
 
 
@@ -281,6 +284,41 @@ def _facteurs() -> int:
     return 0
 
 
+def _fiscalite() -> int:
+    """Recupere la composition d un litre et l historise.
+
+    Le bulletin petrolier de la Commission est hebdomadaire : interroger plus
+    souvent ne rendrait jamais une donnee nouvelle. L hote n est pas joignable
+    depuis l environnement de developpement ; cette commande tourne sur le VPS,
+    par le workflow `fiscalite.yml`, comme le rapprochement des enseignes.
+    """
+    from carburant_etl.chargement.fiscalite import charger
+    from carburant_etl.chargement.staging import ouvrir
+    from carburant_etl.sources.bulletin import PAGE_SOURCE, recuperer
+
+    config = Config.depuis_environnement()
+    compositions = recuperer(config.user_agent)
+    connexion = ouvrir(config.database_url)
+    try:
+        resultat = charger(connexion, compositions, PAGE_SOURCE)
+    finally:
+        connexion.close()
+
+    for composition in compositions:
+        print(
+            f"  {composition.carburant:7s} {composition.prix_ttc_eur_l:.3f} EUR/L TTC"
+            f"  = produit {composition.produit_eur_l:.3f}"
+            f" + accise {composition.accise_eur_l:.3f}"
+            f" + TVA {composition.tva_eur_l:.3f}"
+            f"  (ecart {composition.ecart_centimes:.2f} centime)"
+        )
+    print(
+        f"semaine {resultat.semaine} : {resultat.nouvelles} ligne(s) ajoutee(s), "
+        f"{resultat.deja_connues} deja connue(s)."
+    )
+    return 0
+
+
 def _enseignes() -> int:
     """Rapproche les enseignes d OpenStreetMap avec nos stations.
 
@@ -372,6 +410,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _refresh(args.jours if args.jours > 0 else None, args.annee)
     if args.commande == "facteurs":
         return _facteurs()
+    if args.commande == "fiscalite":
+        return _fiscalite()
     if args.commande == "enseignes":
         return _enseignes()
     if args.commande == "backfill":

@@ -103,22 +103,28 @@ const vide = computed(() => {
     <p v-if="points.length < 2" class="courbe__vide">{{ vide }}</p>
 
     <template v-else>
-      <svg
-        class="courbe__dessin"
-        :viewBox="`0 0 ${LARGEUR} ${HAUTEUR}`"
-        preserveAspectRatio="none"
-        role="img"
-        :aria-label="resume"
-      >
-        <path class="courbe__aplat" :d="tracee.aplat" />
-        <path class="courbe__trait" :d="tracee.chemin" />
-      </svg>
+      <!-- Le tracé et ses bornes sont deux colonnes, pas un calque par-dessus
+           l'autre : superposées, les bornes se posaient sur la courbe et devenaient
+           illisibles dès que le trait passait près du bord. Vu sur la capture des
+           tendances. -->
+      <div class="courbe__corps">
+        <svg
+          class="courbe__dessin"
+          :viewBox="`0 0 ${LARGEUR} ${HAUTEUR}`"
+          preserveAspectRatio="none"
+          role="img"
+          :aria-label="resume"
+        >
+          <path class="courbe__aplat" :d="tracee.aplat" />
+          <path class="courbe__trait" :d="tracee.chemin" />
+        </svg>
 
-      <!-- Les bornes de l'axe, annotées directement : une courbe dont on ignore
-           l'amplitude peut faire passer un centime pour un effondrement. -->
-      <div class="courbe__bornes" aria-hidden="true">
-        <span>{{ prixLitre(tracee.bornes.haut) }}</span>
-        <span>{{ prixLitre(tracee.bornes.bas) }}</span>
+        <!-- Les bornes de l'axe, annotées : une courbe dont on ignore l'amplitude
+             peut faire passer un centime pour un effondrement. -->
+        <div class="courbe__bornes" aria-hidden="true">
+          <span>{{ prixLitre(tracee.bornes.haut) }}</span>
+          <span>{{ prixLitre(tracee.bornes.bas) }}</span>
+        </div>
       </div>
       <div class="courbe__temps">
         <span>{{ premier ? dateCourte(new Date(premier.maj)) : '' }}</span>
@@ -173,6 +179,13 @@ const vide = computed(() => {
   stroke-linejoin: miter;
 }
 
+.courbe__corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--e-2);
+  align-items: stretch;
+}
+
 .courbe__bornes,
 .courbe__temps {
   display: flex;
@@ -183,12 +196,11 @@ const vide = computed(() => {
 }
 
 .courbe__bornes {
-  /* Les deux bornes se lisent de haut en bas, contre l'axe. */
+  /* Les deux bornes se lisent de haut en bas, le long de l'axe, dans leur propre
+     colonne. */
   flex-direction: column;
   align-items: flex-end;
-  block-size: 6rem;
-  margin-block-start: -6rem;
-  pointer-events: none;
+  white-space: nowrap;
 }
 
 .courbe__temps {

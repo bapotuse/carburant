@@ -10,9 +10,10 @@
  * Pas de pied de page à quatre colonnes : une ligne de liens et l'attribution, qui
  * est une obligation de licence et non une politesse.
  */
-// « Comprendre le prix » y entrera quand la page existera : un lien de pied de page
-// vers un 404 est pire que pas de lien.
-const LIENS = [{ chemin: '/a-propos', libelle: 'Méthodologie et sources' }] as const
+const LIENS = [
+  { chemin: '/comprendre-le-prix', libelle: 'Comprendre le prix' },
+  { chemin: '/a-propos', libelle: 'Méthodologie et sources' },
+] as const
 </script>
 
 <template>

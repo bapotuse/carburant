@@ -31,6 +31,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/composition-prix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Composition d'un litre : produit, accise, TVA
+         * @description Decompose le prix d'un litre en trois parts, pour les carburants que le bulletin petrolier hebdomadaire de la Commission europeenne publie.
+         *
+         *     **La TVA porte sur le prix accise comprise** : elle vaut le prix TTC multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. L'erreur represente huit centimes sur un gazole a 1,75 EUR.
+         *
+         *     **La part « produit » est obtenue par difference**, pour que les trois parts retombent exactement sur le prix affiche. `ecart_centimes` mesure la distance avec le prix hors taxes publie : au-dela d'un centime, la decomposition ne tient plus et l'ETL refuse de charger.
+         *
+         *     Les prix sont des **moyennes nationales hebdomadaires** relevees par la Commission, pas les prix de nos stations.
+         */
+        get: operations["composition_prix_v1_composition_prix_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/departements": {
         parameters: {
             query?: never;
@@ -371,6 +397,52 @@ export interface components {
              * @example 1.879
              */
             prix_eur_l: number;
+        };
+        /**
+         * CompositionCarburant
+         * @description Ce que paye un litre, part par part.
+         */
+        CompositionCarburant: {
+            /** @description Accise sur les energies, ex-TICPE. */
+            accise: components["schemas"]["PartPrix"];
+            /**
+             * Accise Depuis
+             * @description Entree en vigueur du tarif d'accise.
+             */
+            accise_depuis?: string | null;
+            /**
+             * Carburant
+             * @example gazole
+             */
+            carburant: string;
+            /**
+             * Ecart Centimes
+             * @description Ecart entre la part « produit », obtenue par difference, et le prix hors taxes publie. Au-dela d'un centime, la decomposition ne tient plus.
+             * @example 0.004
+             */
+            ecart_centimes: number;
+            /**
+             * Prix Ttc Eur L
+             * @example 1.75
+             */
+            prix_ttc_eur_l: number;
+            /** @description Produit, raffinage et distribution. */
+            produit: components["schemas"]["PartPrix"];
+            /**
+             * Semaine
+             * Format: date
+             * @description Semaine du releve du bulletin petrolier.
+             * @example 2026-11-23
+             */
+            semaine: string;
+            /** @description TVA, qui porte aussi sur l'accise. */
+            tva: components["schemas"]["PartPrix"];
+            /**
+             * Tva Taux
+             * @description 0.20 pour 20 %.
+             * @example 0.2
+             */
+            tva_taux: number;
         };
         /**
          * Departement
@@ -798,6 +870,23 @@ export interface components {
             semaines: number;
         };
         /**
+         * PartPrix
+         * @description Une part du prix d'un litre, en euros et en pourcentage.
+         */
+        PartPrix: {
+            /**
+             * Eur L
+             * @example 0.6075
+             */
+            eur_l: number;
+            /**
+             * Part
+             * @description Fraction du prix TTC, entre 0 et 1.
+             * @example 0.347
+             */
+            part: number;
+        };
+        /**
          * PointSerie
          * @description Un jour d'une serie de prix.
          */
@@ -921,6 +1010,26 @@ export interface components {
              * Source
              * @description Version du jeu ADEME dont sont tires les facteurs.
              * @example 2026-06-30T10:17:08.470Z
+             */
+            source: string;
+        };
+        /**
+         * ReponseComposition
+         * @description La composition d'un litre pour les carburants couverts par le bulletin.
+         */
+        ReponseComposition: {
+            /** Compositions */
+            compositions?: components["schemas"]["CompositionCarburant"][];
+            /**
+             * Couverture
+             * @description Ce que la source publie, et ce qu'elle ne publie pas.
+             * @example Euro-super 95, gazole et GPL.
+             */
+            couverture: string;
+            /**
+             * Source
+             * @description Page du bulletin petrolier hebdomadaire de la Commission.
+             * @example https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en
              */
             source: string;
         };
@@ -1553,6 +1662,40 @@ export interface operations {
             };
             /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    composition_prix_v1_composition_prix_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReponseComposition"];
+                };
+            };
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aucune composition chargee. La commande `etl fiscalite` n'a pas encore tourne. On refuse plutot que d'inventer une fiscalite. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

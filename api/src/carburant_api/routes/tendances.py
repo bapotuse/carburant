@@ -13,6 +13,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from carburant_api.cache import poser_entetes
 from carburant_api.erreurs import BASE_TYPE, ProblemeAPI
+from carburant_api.requetes.composition import composition as lire_composition
 from carburant_api.requetes.departements import departements as lire_departements
 from carburant_api.requetes.tendances import (
     JOURS_MAX,
@@ -21,11 +22,14 @@ from carburant_api.requetes.tendances import (
     serie,
 )
 from carburant_api.schemas.tendances import (
+    CompositionCarburant,
     Departement,
     Empreinte,
     FacteurEmission,
+    PartPrix,
     PointSerie,
     ReponseComparaison,
+    ReponseComposition,
     ReponseDepartements,
     ReponseEmpreinte,
     ReponseTendance,
@@ -309,5 +313,84 @@ async def departements(requete: Request, reponse: Response) -> ReponseDepartemen
         ]
     )
     # Les departements ne bougent pas d'une collecte a l'autre : un jour de cache.
+    poser_entetes(reponse, corps, max_age=86_400)
+    return corps
+
+
+COUVERTURE_BULLETIN: Final = (
+    "Le bulletin pétrolier de la Commission publie l'Euro-super 95, le gazole et le "
+    "GPL. Le SP98, le E10 et le E85 n'y figurent pas : leur accise n'est pas déduite."
+)
+
+PAGE_BULLETIN: Final = "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en"
+
+
+@routeur.get(
+    "/composition-prix",
+    summary="Composition d'un litre : produit, accise, TVA",
+    description=(
+        "Decompose le prix d'un litre en trois parts, pour les carburants que le "
+        "bulletin petrolier hebdomadaire de la Commission europeenne publie.\n\n"
+        "**La TVA porte sur le prix accise comprise** : elle vaut le prix TTC "
+        "multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. "
+        "L'erreur represente huit centimes sur un gazole a 1,75 EUR.\n\n"
+        "**La part « produit » est obtenue par difference**, pour que les trois parts "
+        "retombent exactement sur le prix affiche. `ecart_centimes` mesure la "
+        "distance avec le prix hors taxes publie : au-dela d'un centime, la "
+        "decomposition ne tient plus et l'ETL refuse de charger.\n\n"
+        "Les prix sont des **moyennes nationales hebdomadaires** relevees par la "
+        "Commission, pas les prix de nos stations."
+    ),
+    response_model=ReponseComposition,
+    responses={
+        503: {
+            "description": (
+                "Aucune composition chargee. La commande `etl fiscalite` n'a pas "
+                "encore tourne. On refuse plutot que d'inventer une fiscalite."
+            )
+        }
+    },
+)
+async def composition_prix(requete: Request, reponse: Response) -> ReponseComposition:
+    """La derniere composition connue de chaque carburant couvert."""
+    lignes = await lire_composition(requete.app.state.pool)
+    if not lignes:
+        raise ProblemeAPI(
+            statut=status.HTTP_503_SERVICE_UNAVAILABLE,
+            titre="Composition du prix indisponible",
+            detail=(
+                "Aucune décomposition n'est chargée. La commande `etl fiscalite` "
+                "n'a pas encore tourné."
+            ),
+            type_=f"{BASE_TYPE}#composition-absente",
+        )
+
+    compositions: list[CompositionCarburant] = []
+    for ligne in lignes:
+        ttc = float(ligne["prix_ttc_eur_l"])
+        taux = float(ligne["tva_taux"])
+        tva = ttc * taux / (1 + taux)
+        accise = float(ligne["accise_eur_l"])
+        produit = ttc - accise - tva
+        compositions.append(
+            CompositionCarburant(
+                carburant=str(ligne["carburant"]),
+                semaine=ligne["semaine"],
+                prix_ttc_eur_l=round(ttc, 4),
+                produit=PartPrix(eur_l=round(produit, 4), part=round(produit / ttc, 4)),
+                accise=PartPrix(eur_l=round(accise, 4), part=round(accise / ttc, 4)),
+                tva=PartPrix(eur_l=round(tva, 4), part=round(tva / ttc, 4)),
+                tva_taux=taux,
+                accise_depuis=ligne["accise_depuis"],
+                ecart_centimes=float(ligne["ecart_centimes"]),
+            )
+        )
+
+    corps = ReponseComposition(
+        compositions=compositions,
+        source=PAGE_BULLETIN,
+        couverture=COUVERTURE_BULLETIN,
+    )
+    # Le bulletin est hebdomadaire : un jour de cache ne fait rien manquer.
     poser_entetes(reponse, corps, max_age=86_400)
     return corps

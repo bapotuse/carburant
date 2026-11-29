@@ -16,10 +16,9 @@
 import {
   type Comparaison,
   type Empreinte,
-  ErreurAPI,
-  ErreurReseau,
   empreinte as lireEmpreinte,
   empreinteComparaison,
+  messageErreur,
 } from '../composables/api'
 import {
   type CodeCarburant,
@@ -34,7 +33,6 @@ const VOLUMES = [30, 40, 50, 60] as const
 
 const carburant = ref<CodeCarburant>('gazole')
 const litres = ref(50)
-const erreur = ref<string | null>(null)
 
 /** Bornes de l'API : au-delà, elle refuse, et la page ne doit pas l'y envoyer. */
 function borner(valeur: number): number {
@@ -42,29 +40,29 @@ function borner(valeur: number): number {
   return Math.min(500, Math.max(1, Math.round(valeur)))
 }
 
+// Le message d'erreur voyage avec la donnée : un `ref` posé pendant le rendu
+// serveur resterait vide côté client, et l'hydratation ne correspondrait plus.
 const { data: calcul } = await useAsyncData<{
   plein: Empreinte | null
   comparaison: Comparaison | null
+  erreur: string | null
 }>(
   () => `empreinte-${carburant.value}-${litres.value}`,
   async () => {
-    erreur.value = null
     try {
       const [plein, comparaison] = await Promise.all([
         lireEmpreinte(carburant.value, litres.value),
         empreinteComparaison(litres.value),
       ])
-      return { plein, comparaison }
+      return { plein, comparaison, erreur: null }
     } catch (e) {
-      erreur.value =
-        e instanceof ErreurAPI || e instanceof ErreurReseau
-          ? e.message
-          : "Quelque chose n'a pas fonctionné. Réessayez dans un instant."
-      return { plein: null, comparaison: null }
+      return { plein: null, comparaison: null, erreur: messageErreur(e) }
     }
   },
   { watch: [carburant, litres] },
 )
+
+const erreur = computed(() => calcul.value?.erreur ?? null)
 
 const plein = computed(() => calcul.value?.plein ?? null)
 const comparaison = computed(() => calcul.value?.comparaison ?? null)

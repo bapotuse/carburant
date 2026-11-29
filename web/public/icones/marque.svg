@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Carburant">
+  <!--
+    La marque du site : une goutte, remplie jusqu'à un niveau.
+
+    Deux aplats de la palette, aucun dégradé. La goutte est **détourée** et son bas
+    est **plein** : c'est un niveau de carburant, pas une goutte coupée en deux. La
+    première version posait un simple trait au milieu d'une goutte pleine, et le
+    trait se lisait comme une entaille — vu sur le PNG, pas dans le code.
+
+    Dessinée dans les 80 % centraux du carré, qui sont la zone sûre d'une icône
+    « maskable » : au-delà, Android rogne.
+  -->
+  <defs>
+    <clipPath id="niveau">
+      <rect x="0" y="322" width="512" height="190" />
+    </clipPath>
+    <path
+      id="goutte"
+      d="M256 108
+         C 256 108, 352 236, 352 300
+         a 96 96 0 0 1 -192 0
+         C 160 236, 256 108, 256 108 Z"
+    />
+  </defs>
+
+  <rect width="512" height="512" fill="#b85c38" />
+  <!-- Le carburant : la partie basse, pleine. -->
+  <use href="#goutte" fill="#f6f1e8" clip-path="url(#niveau)" />
+  <!-- Le contour de la goutte, d'un trait assez épais pour tenir à 32 px. -->
+  <use href="#goutte" fill="none" stroke="#f6f1e8" stroke-width="30" stroke-linejoin="round" />
+</svg>

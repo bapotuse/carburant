@@ -150,6 +150,87 @@
         "title": "ChangementPrix",
         "type": "object"
       },
+      "CompositionCarburant": {
+        "description": "Ce que paye un litre, part par part.",
+        "properties": {
+          "accise": {
+            "$ref": "#/components/schemas/PartPrix",
+            "description": "Accise sur les energies, ex-TICPE."
+          },
+          "accise_depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entree en vigueur du tarif d'accise.",
+            "title": "Accise Depuis"
+          },
+          "carburant": {
+            "examples": [
+              "gazole"
+            ],
+            "title": "Carburant",
+            "type": "string"
+          },
+          "ecart_centimes": {
+            "description": "Ecart entre la part « produit », obtenue par difference, et le prix hors taxes publie. Au-dela d'un centime, la decomposition ne tient plus.",
+            "examples": [
+              0.004
+            ],
+            "title": "Ecart Centimes",
+            "type": "number"
+          },
+          "prix_ttc_eur_l": {
+            "examples": [
+              1.75
+            ],
+            "title": "Prix Ttc Eur L",
+            "type": "number"
+          },
+          "produit": {
+            "$ref": "#/components/schemas/PartPrix",
+            "description": "Produit, raffinage et distribution."
+          },
+          "semaine": {
+            "description": "Semaine du releve du bulletin petrolier.",
+            "examples": [
+              "2026-11-23"
+            ],
+            "format": "date",
+            "title": "Semaine",
+            "type": "string"
+          },
+          "tva": {
+            "$ref": "#/components/schemas/PartPrix",
+            "description": "TVA, qui porte aussi sur l'accise."
+          },
+          "tva_taux": {
+            "description": "0.20 pour 20 %.",
+            "examples": [
+              0.2
+            ],
+            "title": "Tva Taux",
+            "type": "number"
+          }
+        },
+        "required": [
+          "carburant",
+          "semaine",
+          "prix_ttc_eur_l",
+          "produit",
+          "accise",
+          "tva",
+          "tva_taux",
+          "ecart_centimes"
+        ],
+        "title": "CompositionCarburant",
+        "type": "object"
+      },
       "Departement": {
         "description": "Un departement couvert, et combien de stations y sont actives.",
         "properties": {
@@ -872,6 +953,32 @@
         "title": "JourSemaineMoinsCher",
         "type": "object"
       },
+      "PartPrix": {
+        "description": "Une part du prix d'un litre, en euros et en pourcentage.",
+        "properties": {
+          "eur_l": {
+            "examples": [
+              0.6075
+            ],
+            "title": "Eur L",
+            "type": "number"
+          },
+          "part": {
+            "description": "Fraction du prix TTC, entre 0 et 1.",
+            "examples": [
+              0.347
+            ],
+            "title": "Part",
+            "type": "number"
+          }
+        },
+        "required": [
+          "eur_l",
+          "part"
+        ],
+        "title": "PartPrix",
+        "type": "object"
+      },
       "PointSerie": {
         "description": "Un jour d'une serie de prix.",
         "properties": {
@@ -1130,6 +1237,40 @@
           "avertissement"
         ],
         "title": "ReponseComparaison",
+        "type": "object"
+      },
+      "ReponseComposition": {
+        "description": "La composition d'un litre pour les carburants couverts par le bulletin.",
+        "properties": {
+          "compositions": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionCarburant"
+            },
+            "title": "Compositions",
+            "type": "array"
+          },
+          "couverture": {
+            "description": "Ce que la source publie, et ce qu'elle ne publie pas.",
+            "examples": [
+              "Euro-super 95, gazole et GPL."
+            ],
+            "title": "Couverture",
+            "type": "string"
+          },
+          "source": {
+            "description": "Page du bulletin petrolier hebdomadaire de la Commission.",
+            "examples": [
+              "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "couverture"
+        ],
+        "title": "ReponseComposition",
         "type": "object"
       },
       "ReponseDepartements": {
@@ -2308,6 +2449,34 @@
         "summary": "Les chiffres du jour",
         "tags": [
           "anecdotes"
+        ]
+      }
+    },
+    "/v1/composition-prix": {
+      "get": {
+        "description": "Decompose le prix d'un litre en trois parts, pour les carburants que le bulletin petrolier hebdomadaire de la Commission europeenne publie.\n\n**La TVA porte sur le prix accise comprise** : elle vaut le prix TTC multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. L'erreur represente huit centimes sur un gazole a 1,75 EUR.\n\n**La part « produit » est obtenue par difference**, pour que les trois parts retombent exactement sur le prix affiche. `ecart_centimes` mesure la distance avec le prix hors taxes publie : au-dela d'un centime, la decomposition ne tient plus et l'ETL refuse de charger.\n\nLes prix sont des **moyennes nationales hebdomadaires** relevees par la Commission, pas les prix de nos stations.",
+        "operationId": "composition_prix_v1_composition_prix_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReponseComposition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes."
+          },
+          "503": {
+            "description": "Aucune composition chargee. La commande `etl fiscalite` n'a pas encore tourne. On refuse plutot que d'inventer une fiscalite."
+          }
+        },
+        "summary": "Composition d'un litre : produit, accise, TVA",
+        "tags": [
+          "tendances"
         ]
       }
     },

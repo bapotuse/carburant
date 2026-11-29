@@ -113,3 +113,48 @@ class ReponseDepartements(BaseModel):
     """Les departements sur lesquels une serie peut porter."""
 
     departements: list[Departement] = Field(default_factory=list)
+
+
+class PartPrix(BaseModel):
+    """Une part du prix d'un litre, en euros et en pourcentage."""
+
+    eur_l: float = Field(examples=[0.6075])
+    part: float = Field(description="Fraction du prix TTC, entre 0 et 1.", examples=[0.347])
+
+
+class CompositionCarburant(BaseModel):
+    """Ce que paye un litre, part par part."""
+
+    carburant: str = Field(examples=["gazole"])
+    semaine: dt.date = Field(
+        description="Semaine du releve du bulletin petrolier.", examples=["2026-11-23"]
+    )
+    prix_ttc_eur_l: float = Field(examples=[1.75])
+    produit: PartPrix = Field(description="Produit, raffinage et distribution.")
+    accise: PartPrix = Field(description="Accise sur les energies, ex-TICPE.")
+    tva: PartPrix = Field(description="TVA, qui porte aussi sur l'accise.")
+    tva_taux: float = Field(description="0.20 pour 20 %.", examples=[0.2])
+    accise_depuis: dt.date | None = Field(
+        default=None, description="Entree en vigueur du tarif d'accise."
+    )
+    ecart_centimes: float = Field(
+        description=(
+            "Ecart entre la part « produit », obtenue par difference, et le prix hors "
+            "taxes publie. Au-dela d'un centime, la decomposition ne tient plus."
+        ),
+        examples=[0.004],
+    )
+
+
+class ReponseComposition(BaseModel):
+    """La composition d'un litre pour les carburants couverts par le bulletin."""
+
+    compositions: list[CompositionCarburant] = Field(default_factory=list)
+    source: str = Field(
+        description="Page du bulletin petrolier hebdomadaire de la Commission.",
+        examples=["https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en"],
+    )
+    couverture: str = Field(
+        description="Ce que la source publie, et ce qu'elle ne publie pas.",
+        examples=["Euro-super 95, gazole et GPL."],
+    )

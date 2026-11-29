@@ -1,0 +1,27 @@
+{
+  "name": "Carburant — prix des carburants en France",
+  "short_name": "Carburant",
+  "description": "Les prix des stations-service de France, collectés toutes les 15 minutes depuis le flux ouvert de la DGCCRF. Chaque prix est affiché avec sa date.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f1e8",
+  "theme_color": "#f6f1e8",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icones/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "La carte", "url": "/carte" },
+    { "name": "Les tendances", "url": "/tendances" }
+  ]
+}

@@ -16,7 +16,16 @@ import { expect, test } from '@playwright/test'
  */
 
 /** Les pages qui ne dépendent d'aucune donnée. La fiche station a son propre cas. */
-const PAGES = ['/', '/carte', '/tendances', '/empreinte', '/a-propos', '/planche-de-style']
+const PAGES = [
+  '/',
+  '/carte',
+  '/tendances',
+  '/empreinte',
+  '/comprendre-le-prix',
+  '/a-propos',
+  '/hors-ligne',
+  '/planche-de-style',
+]
 
 /** Celles que la navigation basse porte : elles seules sont marquées « page courante ». */
 const DANS_LA_BARRE = ['/', '/carte', '/tendances', '/empreinte']

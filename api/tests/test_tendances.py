@@ -57,6 +57,19 @@ def _jeu(aujourdhui: dt.date) -> str:
        'France continentale', 'Valide générique', 'déc-20',
        '2026-06-30T10:17:08.470Z', 'https://data.ademe.fr/...');
 
+    -- Deux semaines de composition du prix, pour verifier que l'API sert bien la
+    -- plus recente et non la premiere venue.
+    INSERT INTO marts.ref_composition_prix
+        (carburant, semaine, prix_ttc_eur_l, prix_ht_eur_l, accise_eur_l,
+         accise_depuis, tva_taux, ecart_centimes, source_url)
+    VALUES
+      ('gazole', DATE '2026-11-16', 1.7000, 0.8092, 0.6075, DATE '2026-01-01',
+       0.2000, 0.004, 'https://energy.ec.europa.eu/...'),
+      ('gazole', DATE '2026-11-23', 1.7500, 0.8508, 0.6075, DATE '2026-01-01',
+       0.2000, 0.004, 'https://energy.ec.europa.eu/...'),
+      ('sp95', DATE '2026-11-23', 1.8200, 0.8338, 0.6829, DATE '2026-01-01',
+       0.2000, 0.002, 'https://energy.ec.europa.eu/...');
+
     -- Quatre stations pour `/v1/departements` : deux actives dans le 13, une
     -- active en Corse-du-Sud, et une **inactive** dans le 13 qui ne doit pas
     -- etre comptee.
@@ -246,3 +259,59 @@ async def test_un_departement_sans_station_active_n_est_pas_propose(
         )
     codes = [d["code"] for d in (await client.get("/v1/departements")).json()["departements"]]
     assert codes == ["2A"]
+
+
+# ----------------------------------------------------------- composition du prix
+@sans_base
+async def test_la_composition_sert_la_derniere_semaine(client: httpx.AsyncClient) -> None:
+    corps = (await client.get("/v1/composition-prix")).json()
+    par_code = {c["carburant"]: c for c in corps["compositions"]}
+    # Deux semaines sont chargees pour le gazole : c'est la plus recente qui sort.
+    assert par_code["gazole"]["semaine"] == "2026-11-23"
+    assert par_code["gazole"]["prix_ttc_eur_l"] == pytest.approx(1.75)
+    assert set(par_code) == {"gazole", "sp95"}
+
+
+@sans_base
+async def test_les_trois_parts_retombent_sur_le_prix(client: httpx.AsyncClient) -> None:
+    for composition in (await client.get("/v1/composition-prix")).json()["compositions"]:
+        somme = (
+            composition["produit"]["eur_l"]
+            + composition["accise"]["eur_l"]
+            + composition["tva"]["eur_l"]
+        )
+        assert somme == pytest.approx(composition["prix_ttc_eur_l"], abs=0.0002)
+        parts = sum(composition[c]["part"] for c in ("produit", "accise", "tva"))
+        assert parts == pytest.approx(1.0, abs=0.0005)
+
+
+@sans_base
+async def test_la_tva_porte_sur_le_prix_accise_comprise(client: httpx.AsyncClient) -> None:
+    # 1,75 x 0,20 / 1,20 = 0,2917. L'erreur classique -- appliquer 20 % au prix hors
+    # taxes -- donnerait 0,1702, soit douze centimes d'ecart.
+    gazole = next(
+        c
+        for c in (await client.get("/v1/composition-prix")).json()["compositions"]
+        if c["carburant"] == "gazole"
+    )
+    assert gazole["tva"]["eur_l"] == pytest.approx(1.75 * 0.2 / 1.2, abs=0.0001)
+
+
+@sans_base
+async def test_sans_composition_chargee_l_api_le_dit(client: httpx.AsyncClient, base: str) -> None:
+    # On refuse plutot que d'inventer une fiscalite : un 503 explicite, pas une
+    # reponse vide qu'un front afficherait comme « 0 euro de taxes ».
+    with psycopg.connect(base, autocommit=True) as connexion:
+        connexion.execute("DELETE FROM marts.ref_composition_prix")
+    reponse = await client.get("/v1/composition-prix")
+    assert reponse.status_code == 503
+    assert "etl fiscalite" in reponse.json()["detail"]
+
+
+@sans_base
+async def test_la_couverture_dit_ce_qui_manque(client: httpx.AsyncClient) -> None:
+    corps = (await client.get("/v1/composition-prix")).json()
+    # Le SP98, le E10 et le E85 ne sont pas publies par la source : la reponse doit
+    # le dire, sinon leur absence passe pour un oubli.
+    assert "E85" in corps["couverture"]
+    assert corps["source"].startswith("https://energy.ec.europa.eu/")

@@ -15,4 +15,9 @@ export default withNuxt({
     'vue/max-attributes-per-line': 'off',
     'vue/singleline-html-element-content-newline': 'off',
   },
+}).append({
+  // Les scripts de `web/scripts/` sont des outils en ligne de commande : leur
+  // sortie **est** leur interface. `no-console` vise le code envoye au navigateur.
+  files: ['scripts/**/*.mjs'],
+  rules: { 'no-console': 'off' },
 })
