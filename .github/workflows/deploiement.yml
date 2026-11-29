@@ -307,6 +307,28 @@ jobs:
       - name: Synchroniser le workspace
         run: uv sync --all-packages --frozen
 
+      - name: Preparer la cle ssh
+        env:
+          CLE: ${{ secrets.VPS_CLE_PRIVEE }}
+          HOTE: ${{ secrets.VPS_HOST }}
+        run: |
+          set -eu
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          {
+            echo 'Host vps-carburant'
+            echo "  HostName $HOTE"
+            echo "  User ${{ secrets.VPS_USER }}"
+            echo '  IdentityFile ~/.ssh/deploiement'
+            echo '  IdentitiesOnly yes'
+            echo '  StrictHostKeyChecking accept-new'
+            echo '  ConnectTimeout 15'
+            echo '  ServerAliveInterval 30'
+            echo '  ServerAliveCountMax 10'
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
       - name: Interroger le connecteur avec le client MCP officiel
         # Ce que les tests en memoire ne peuvent pas verifier : que le transport
         # Streamable HTTP survit a Caddy, a TLS, a la validation de l'en-tete `Host`
@@ -320,6 +342,18 @@ jobs:
         env:
           SITE: ${{ vars.CARBURANT_SITE_URL || env.SITE_PAR_DEFAUT }}
         run: uv run python infra/scripts/verifier-mcp-distant.py "${SITE%/}/mcp"
+
+      - name: Ce que le serveur MCP a dit de son cote
+        # Sans cette etape, un echec se resume a « Error executing tool » : le SDK
+        # efface a dessein le message des exceptions inattendues, pour ne pas
+        # exposer l'interieur du serveur. La trace, elle, est dans ses journaux.
+        # Mesure du 29/11/2026 : un echec sur une adresse precise, et rien pour
+        # savoir pourquoi.
+        if: failure()
+        continue-on-error: true
+        run: |
+          ssh vps-carburant "cd /opt/carburant && sudo docker compose -f compose.prod.yaml \
+            logs --tail 80 --no-color mcp api"
 
       - uses: actions/setup-node@v6
         with:
@@ -364,3 +398,7 @@ jobs:
           npx --yes @modelcontextprotocol/inspector --cli "$url" \
             --method tools/call --tool-name tendance_prix \
             --tool-arg zone=13 --tool-arg carburant=diesel --tool-arg 'periode=ce mois-ci'
+
+      - name: Effacer la cle
+        if: always()
+        run: rm -f ~/.ssh/deploiement ~/.ssh/config

@@ -129,20 +129,14 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Budget JS de l'accueil
-        # docs/specs/web.md : <= ~100 Ko gzip hors carte et 3D.
-        run: |
-          set -eu
-          total=0
-          for f in $(find .output/public/_nuxt -name '*.js'); do
-            total=$((total + $(gzip -c "$f" | wc -c)))
-          done
-          ko=$((total / 1024))
-          echo "JS client total : ${ko} Ko gzip"
-          if [ "$ko" -gt 140 ]; then
-            echo "::error::Budget JS depasse : ${ko} Ko gzip (plafond 140 toutes pages)."
-            exit 1
-          fi
+      - name: Budget JS, page par page
+        # docs/specs/web.md budgete « le JS initial de l'accueil, hors carte et 3D ».
+        #
+        # La version precedente additionnait tout `.output/public/_nuxt` : elle est
+        # passee de 78 a 557 Ko le jour ou la carte est arrivee, sans que l'accueil
+        # ait grossi d'un octet. MapLibre ne part qu'a l'ouverture de la carte.
+        # Le script mesure donc ce que **chaque page** declare, sur le site rendu.
+        run: pnpm budget
 
   contrat:
     name: Contrat — OpenAPI et client TypeScript a jour
