@@ -1,0 +1,36 @@
+name: Reconnaissance fiscalite
+
+# Cherche les sources officielles des taxes sur les carburants, pour la page
+# « Comprendre le prix ».
+#
+# Pourquoi un workflow et pas une commande locale : la politique reseau de
+# l'environnement de developpement n'autorise que les hotes du projet, et Legifrance
+# comme la Commission europeenne y repondent 403. Ecrire des chiffres fiscaux de
+# memoire est interdit (`CLAUDE.md`, § « Verite des donnees et des faits »), donc on
+# interroge depuis un runner, exactement comme pour Overpass au Jalon 2.
+#
+# Le script n'ecrit rien : il affiche. On lit le journal, on en tire des chiffres
+# avec leur source et leur date de consultation.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: reconnaissance-fiscalite
+  cancel-in-progress: true
+
+jobs:
+  reconnaitre:
+    name: Interroger les sources officielles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Interroger
+        run: uv run python infra/scripts/reconnaissance_fiscalite.py
