@@ -1,10 +1,14 @@
 # Avancement
 
 ## Prochaine action
-**Le Jalon 5 continue.** La fiche station est faite et verifiee ; la suite est la
-**carte** (MapLibre, bottom sheet glissable, jauge d'autonomie), puis les maquettes
-mobiles de l'accueil et de la carte a soumettre a Baptiste -- c'est la validation de
-gout du jalon.
+**Le Jalon 5 continue.** La fiche station et la **carte** sont faites et verifiees.
+La suite : la navigation du site (il n'y en a aucune -- on arrive sur `/carte` sans
+moyen de revenir), puis les pages restantes (tendances, empreinte, comprendre le prix,
+a propos, 404, erreur, hors ligne), puis les maquettes mobiles de l'accueil et de la
+carte a soumettre a Baptiste -- c'est la validation de gout du jalon.
+
+La **jauge d'autonomie** reste a brancher sur la carte : le composant existe depuis le
+Jalon 0, l'API a `/v1/stations/meilleure`.
 
 Avant d'ecrire du Vue : relire `docs/specs/web.md` et `docs/anti-patterns-ia.md`.
 
@@ -255,10 +259,15 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
 
 ### J5 — Site complet
 - [ ] 🎨 **[VALIDATION]** Maquettes mobiles de l'accueil et de la carte (captures)
-- [ ] Pages : carte avec bottom sheet, ~~fiche station~~, tendances, empreinte carbone, comprendre le prix, à propos, 404, erreur, hors ligne
+- [ ] Pages : ~~carte avec bottom sheet~~, ~~fiche station~~, tendances, empreinte carbone, comprendre le prix, à propos, 404, erreur, hors ligne
   - [x] **Fiche station** — 28/11/2026, `/station/{id}` : prix par carburant en totem
         avec leur date, historique en courbe SVG sans librairie, services, horaires,
         trois liens d'itinéraire. Captures dans `docs/captures/J5/`.
+  - [x] **Carte** — 29/11/2026, `/carte` : MapLibre en couche de cercles colorés par
+        le prix, feuille glissante repliable au clic, au clavier et par Échap, style
+        recoloré à la palette **en clair et en sombre**, panneau fixe au-delà de
+        60rem. Fonctionne sans WebGL, un test le vérifie. Captures dans
+        `docs/captures/J5/`.
 - [ ] Détails « univers carburant » retenus
 - [ ] [VALIDATION] Objets 3D (descriptions ou croquis, puis prototype de l'objet retenu)
 - [ ] 3D avec replis statiques
@@ -277,6 +286,52 @@ Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-11-29 — Jalon 5 : la carte, et quatre defauts vus sur les captures.**
+  `/carte` : MapLibre en **couche GeoJSON** et non en marqueurs -- cinquante marqueurs
+  sont cinquante elements a repositionner a chaque image, une couche de cercles est
+  dessinee par le GPU --, la liste en feuille glissante dans la zone du pouce, le choix
+  du carburant extrait en composant partage avec l'accueil. La page **fonctionne sans
+  MapLibre** : un test coupe WebGL et exige que la liste reponde quand meme.
+  **Deux styles de carte, produits par le meme script.** Une carte creme dans une page
+  en theme sombre fait une lampe-torche au milieu de la nuit, et c'est la premiere
+  chose que montrait la capture. `recolorer-carte.py` part du style publie
+  d'OpenFreeMap et n'en remplace que les couleurs, selon une table explicite
+  parametree par une palette ; il echoue si l'amont en introduit une qu'il ne connait
+  pas. Un test relit les deux fichiers produits **et** `tokens.css` : aucune couleur de
+  l'amont ne traverse, et changer un token sans relancer le script fait echouer la
+  suite. Verifie dans les deux sens en reintroduisant chaque defaut. Le docstring du
+  script annoncait ce test depuis sa premiere ligne : il n'existait pas.
+  **Quatre defauts trouves en regardant les captures, aucun par relecture.**
+  Les cinquante stations sortaient de la **meme couleur** en theme sombre : les couches
+  sont posees au chargement du style, qui arrive parfois avant la reponse de l'API, et
+  l'echelle restait figee sur ses bornes par defaut. La capture en theme clair, gagnee
+  par la course, etait juste -- une seule des deux disait la verite.
+  Les couches **disparaissaient** au changement de theme : `load` n'arrive qu'une fois,
+  c'est `style.load` qu'il faut, emis aussi apres un `setStyle` et apres une perte de
+  contexte WebGL.
+  Le « + » et le « - » du zoom sont des SVG sombres, soit **1,4:1** sur le fond sombre
+  de la palette, la ou un controle doit atteindre 3:1.
+  Et sur un ecran de 1440 px, la colonne de 40rem centree laissait les deux tiers de la
+  page vides en coupant la liste au milieu d'une station : au-dela de 60rem, la feuille
+  devient un panneau fixe a gauche. Le test de la feuille verifie desormais la
+  propriete de **chaque** mise en page au lieu d'etre saute sur l'une des deux.
+  **Le lien d'evitement ne menait nulle part sur deux pages.** `app.vue` pose « Aller
+  au contenu » vers `#principal` partout, mais ni la carte ni la fiche n'avaient de
+  repere `main` : Tab presentait le lien, on l'activait, rien ne bougeait. Un test
+  parcourt chaque page, active vraiment le lien au clavier et exige un seul repere
+  principal.
+  **Les captures attendent un signal, pas un delai** : le composant pose
+  `data-carte="prete"` sur l'evenement `idle` de MapLibre. Sans lui, la capture en
+  theme sombre photographiait un rectangle vide.
+  `make check` vert (295 tests Python + 137 front), 129 tests d'integration contre une
+  vraie base PostGIS, 75 parcours Playwright sur trois appareils. Les **neuf** echecs
+  restants sont les trois tests de l'accueil qui saisissent une adresse, sur trois
+  appareils : le conteneur de l'API ne peut pas joindre le geocodeur de l'IGN depuis
+  cet environnement. Ils tournent contre la production a chaque deploiement. L'accueil
+  a quand meme ete verifie ici apres l'extraction du composant, par « Ma position » :
+  six pastilles, cibles a 44 px, aucun debordement, changer de carburant change les
+  prix, console vide.
 
 - **2026-11-28 (suite) — Jalon 3 termine, serveur MCP, et trois pannes causees par le
   succes de l'amorcage.**
