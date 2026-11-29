@@ -136,7 +136,7 @@ def test_le_middleware_rend_un_problem_json() -> None:
     corps = refus.json()
     assert corps["status"] == 429
     assert corps["instance"] == "/v1/essai"
-    assert "2 requetes par minute" in corps["detail"], "le message doit dire la limite"
+    assert "2 requêtes par minute" in corps["detail"], "le message doit dire la limite"
 
 
 def test_la_sante_n_est_jamais_limitee() -> None:

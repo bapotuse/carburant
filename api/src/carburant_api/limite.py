@@ -195,11 +195,11 @@ class MiddlewareLimite:
             headers={"Retry-After": str(reessai)},
             content={
                 "type": "about:blank",
-                "title": "Trop de requetes",
+                "title": "Trop de requêtes",
                 "status": 429,
                 "detail": (
-                    f"Limite de {self.limiteur.limite} requetes par minute atteinte. "
-                    f"Reessayez dans {reessai} seconde{'s' if reessai > 1 else ''}."
+                    f"Limite de {self.limiteur.limite} requêtes par minute atteinte. "
+                    f"Réessayez dans {reessai} seconde{'s' if reessai > 1 else ''}."
                 ),
                 "instance": str(scope.get("path", "")),
             },

@@ -150,6 +150,40 @@
         "title": "ChangementPrix",
         "type": "object"
       },
+      "Departement": {
+        "description": "Un departement couvert, et combien de stations y sont actives.",
+        "properties": {
+          "code": {
+            "examples": [
+              "13"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "examples": [
+              "Bouches-du-Rhône"
+            ],
+            "title": "Nom",
+            "type": "string"
+          },
+          "stations": {
+            "description": "Stations actives dans ce departement.",
+            "examples": [
+              312
+            ],
+            "title": "Stations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "nom",
+          "stations"
+        ],
+        "title": "Departement",
+        "type": "object"
+      },
       "DepartementMoinsCher": {
         "description": "Le département le moins cher sur les sept derniers jours calculés.",
         "properties": {
@@ -1096,6 +1130,20 @@
           "avertissement"
         ],
         "title": "ReponseComparaison",
+        "type": "object"
+      },
+      "ReponseDepartements": {
+        "description": "Les departements sur lesquels une serie peut porter.",
+        "properties": {
+          "departements": {
+            "items": {
+              "$ref": "#/components/schemas/Departement"
+            },
+            "title": "Departements",
+            "type": "array"
+          }
+        },
+        "title": "ReponseDepartements",
         "type": "object"
       },
       "ReponseEmpreinte": {
@@ -2260,6 +2308,31 @@
         "summary": "Les chiffres du jour",
         "tags": [
           "anecdotes"
+        ]
+      }
+    },
+    "/v1/departements": {
+      "get": {
+        "description": "Les departements sur lesquels une serie peut porter, avec le nombre de stations actives de chacun.\n\n**La liste est lue dans les stations, pas recopiee.** Une table de reference ecrite a la main divergerait du jour ou le flux changerait, et proposerait un decoupage sans donnee derriere -- ou en cacherait un.",
+        "operationId": "departements_v1_departements_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReponseDepartements"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes."
+          }
+        },
+        "summary": "Departements couverts",
+        "tags": [
+          "tendances"
         ]
       }
     },

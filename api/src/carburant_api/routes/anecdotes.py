@@ -79,7 +79,7 @@ async def anecdotes_du_jour(
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
             titre="Carburant inconnu",
-            detail=f"« {carburant} » n'existe pas. Valeurs acceptees : {', '.join(CARBURANTS)}.",
+            detail=f"« {carburant} » n'existe pas. Valeurs acceptées : {', '.join(CARBURANTS)}.",
             type_=f"{BASE_TYPE}#carburant-inconnu",
         )
 

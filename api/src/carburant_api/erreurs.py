@@ -91,8 +91,8 @@ def enregistrer(app: FastAPI) -> None:
         return _reponse(
             requete,
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            titre="Parametres invalides",
-            detail=" ; ".join(details) or "la requete n'a pas pu etre validee",
+            titre="Paramètres invalides",
+            detail=" ; ".join(details) or "la requête n'a pas pu être validée",
             type_=f"{BASE_TYPE}#parametres-invalides",
             extra={"erreurs": details},
         )
@@ -101,8 +101,8 @@ def enregistrer(app: FastAPI) -> None:
     async def _http(requete: Request, erreur: StarletteHTTPException) -> JSONResponse:
         titres = {
             status.HTTP_404_NOT_FOUND: "Ressource introuvable",
-            status.HTTP_405_METHOD_NOT_ALLOWED: "Methode non autorisee",
-            status.HTTP_429_TOO_MANY_REQUESTS: "Trop de requetes",
+            status.HTTP_405_METHOD_NOT_ALLOWED: "Méthode non autorisée",
+            status.HTTP_429_TOO_MANY_REQUESTS: "Trop de requêtes",
         }
         return _reponse(
             requete,

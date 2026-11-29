@@ -56,6 +56,22 @@ def _jeu(aujourdhui: dt.date) -> str:
       ('e85', '25766', 'Essence', 'E85', 1.11, 'kgCO2e/litre',
        'France continentale', 'Valide générique', 'déc-20',
        '2026-06-30T10:17:08.470Z', 'https://data.ademe.fr/...');
+
+    -- Quatre stations pour `/v1/departements` : deux actives dans le 13, une
+    -- active en Corse-du-Sud, et une **inactive** dans le 13 qui ne doit pas
+    -- etre comptee.
+    INSERT INTO marts.dim_station
+        (id, geom, cp, adresse, ville, departement, code_departement,
+         region, code_region, autoroute, premiere_vue, derniere_vue, active)
+    VALUES
+      (1, ST_Point(5.38, 43.27)::geography, '13008', 'A', 'Marseille',
+       'Bouches-du-Rhône', '13', 'Provence', '93', false, now(), now(), true),
+      (2, ST_Point(5.39, 43.28)::geography, '13006', 'B', 'Marseille',
+       'Bouches-du-Rhône', '13', 'Provence', '93', false, now(), now(), true),
+      (3, ST_Point(5.40, 43.29)::geography, '13001', 'C', 'Marseille',
+       'Bouches-du-Rhône', '13', 'Provence', '93', false, now(), now(), false),
+      (4, ST_Point(8.74, 41.92)::geography, '20000', 'D', 'Ajaccio',
+       'Corse-du-Sud', '2A', 'Corse', '94', false, now(), now(), true);
     """
 
 
@@ -133,7 +149,7 @@ async def test_demander_deux_decoupages_est_refuse(client: httpx.AsyncClient) ->
         params={"carburant": "gazole", "departement": "13", "reseau": "autoroute"},
     )
     assert reponse.status_code == 422
-    assert "decoupage" in reponse.json()["detail"]
+    assert "découpage" in reponse.json()["detail"]
 
 
 @sans_base
@@ -174,7 +190,7 @@ async def test_la_comparaison_classe_du_moins_emetteur_au_plus(
 async def test_la_comparaison_dit_ce_qu_elle_ne_dit_pas(client: httpx.AsyncClient) -> None:
     """Comparer a volume egal n'est pas comparer a distance egale."""
     corps = (await client.get("/v1/empreinte/comparaison")).json()
-    assert "distance egale" in corps["avertissement"]
+    assert "distance égale" in corps["avertissement"]
 
 
 @sans_base
@@ -195,3 +211,38 @@ async def test_un_carburant_inconnu_liste_les_valeurs(client: httpx.AsyncClient)
     reponse = await client.get("/v1/empreinte", params={"carburant": "kerosene"})
     assert reponse.status_code == 422
     assert "gazole" in reponse.json()["detail"]
+
+
+# --------------------------------------------------------------- departements
+@sans_base
+async def test_les_departements_viennent_des_stations(client: httpx.AsyncClient) -> None:
+    corps = (await client.get("/v1/departements")).json()
+    par_code = {d["code"]: d for d in corps["departements"]}
+    assert par_code["13"]["nom"] == "Bouches-du-Rhône"
+    # Trois stations dans le 13, dont une inactive : une liste tiree des stations
+    # ne doit compter que ce qui est encore servi.
+    assert par_code["13"]["stations"] == 2
+    assert par_code["2A"]["nom"] == "Corse-du-Sud"
+
+
+@sans_base
+async def test_les_departements_sortent_dans_l_ordre_officiel(client: httpx.AsyncClient) -> None:
+    # `2A` se classe apres `13` et avant `21` : c'est l'ordre des codes, et celui
+    # qu'attend quelqu'un qui cherche la Corse.
+    codes = [d["code"] for d in (await client.get("/v1/departements")).json()["departements"]]
+    assert codes == sorted(codes)
+    assert codes == ["13", "2A"]
+
+
+@sans_base
+async def test_un_departement_sans_station_active_n_est_pas_propose(
+    client: httpx.AsyncClient, base: str
+) -> None:
+    # Le decoupage propose doit avoir de la donnee derriere. On desactive tout le
+    # 13 : il disparait de la liste, au lieu d'y rester a zero station.
+    with psycopg.connect(base, autocommit=True) as connexion:
+        connexion.execute(
+            "UPDATE marts.dim_station SET active = false WHERE code_departement = '13'"
+        )
+    codes = [d["code"] for d in (await client.get("/v1/departements")).json()["departements"]]
+    assert codes == ["2A"]

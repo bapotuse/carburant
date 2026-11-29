@@ -31,6 +31,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/departements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departements couverts
+         * @description Les departements sur lesquels une serie peut porter, avec le nombre de stations actives de chacun.
+         *
+         *     **La liste est lue dans les stations, pas recopiee.** Une table de reference ecrite a la main divergerait du jour ou le flux changerait, et proposerait un decoupage sans donnee derriere -- ou en cacherait un.
+         */
+        get: operations["departements_v1_departements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/empreinte": {
         parameters: {
             query?: never;
@@ -349,6 +371,28 @@ export interface components {
              * @example 1.879
              */
             prix_eur_l: number;
+        };
+        /**
+         * Departement
+         * @description Un departement couvert, et combien de stations y sont actives.
+         */
+        Departement: {
+            /**
+             * Code
+             * @example 13
+             */
+            code: string;
+            /**
+             * Nom
+             * @example Bouches-du-Rhône
+             */
+            nom: string;
+            /**
+             * Stations
+             * @description Stations actives dans ce departement.
+             * @example 312
+             */
+            stations: number;
         };
         /**
          * DepartementMoinsCher
@@ -879,6 +923,14 @@ export interface components {
              * @example 2026-06-30T10:17:08.470Z
              */
             source: string;
+        };
+        /**
+         * ReponseDepartements
+         * @description Les departements sur lesquels une serie peut porter.
+         */
+        ReponseDepartements: {
+            /** Departements */
+            departements?: components["schemas"]["Departement"][];
         };
         /**
          * ReponseEmpreinte
@@ -1498,6 +1550,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    departements_v1_departements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReponseDepartements"];
+                };
             };
             /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
             429: {

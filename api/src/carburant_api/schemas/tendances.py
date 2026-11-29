@@ -99,3 +99,17 @@ class ReponseComparaison(BaseModel):
         description="Ce que la comparaison ne dit pas.",
         examples=["Comparaison a volume egal, pas a distance egale."],
     )
+
+
+class Departement(BaseModel):
+    """Un departement couvert, et combien de stations y sont actives."""
+
+    code: str = Field(examples=["13"])
+    nom: str = Field(examples=["Bouches-du-Rhône"])
+    stations: int = Field(description="Stations actives dans ce departement.", examples=[312])
+
+
+class ReponseDepartements(BaseModel):
+    """Les departements sur lesquels une serie peut porter."""
+
+    departements: list[Departement] = Field(default_factory=list)

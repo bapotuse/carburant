@@ -278,10 +278,10 @@ async def geocode(
     except httpx.HTTPError as erreur:
         raise ProblemeAPI(
             statut=status.HTTP_502_BAD_GATEWAY,
-            titre="Geocodeur indisponible",
+            titre="Géocodeur indisponible",
             detail=(
-                "Le service de geocodage de l'IGN n'a pas repondu. Reessayer dans "
-                "quelques instants, ou utiliser des coordonnees directement."
+                "Le service de géocodage de l'IGN n'a pas répondu. Réessayer dans "
+                "quelques instants, ou utiliser des coordonnées directement."
             ),
             type_=f"{BASE_TYPE}#geocodeur-indisponible",
         ) from erreur

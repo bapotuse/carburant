@@ -32,13 +32,13 @@ class Source(BaseModel):
 
 SOURCES = [
     Source(
-        nom="Prix des carburants en France - Flux instantane v2",
+        nom="Prix des carburants en France — Flux instantané v2",
         url="https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/",
         licence="Licence Ouverte 2.0 (Etalab)",
-        attribution="Ministeres economiques et financiers",
+        attribution="Ministères économiques et financiers",
     ),
     Source(
-        nom="Geocodage Geoplateforme",
+        nom="Géocodage Géoplateforme",
         url="https://data.geopf.fr/geocodage/search",
         licence="Licence Ouverte 2.0 (Etalab)",
         attribution="IGN",
@@ -50,10 +50,10 @@ SOURCES = [
         nom="Enseignes des stations",
         url="https://www.openstreetmap.org/copyright",
         licence="Open Database License (ODbL)",
-        attribution="(c) les contributeurs d'OpenStreetMap",
+        attribution="© les contributeurs d'OpenStreetMap",
     ),
     Source(
-        nom="Facteurs d'emission - Base Carbone",
+        nom="Facteurs d'émission — Base Carbone",
         url="https://data.ademe.fr/datasets/base-carbone(r)",
         licence="Licence Ouverte 2.0 (Etalab)",
         attribution="ADEME",
@@ -99,7 +99,7 @@ class ReponseMeta(BaseModel):
 
 
 COUVERTURE = (
-    "France metropolitaine et Corse. Le flux officiel ne contient aucune station "
+    "France métropolitaine et Corse. Le flux officiel ne contient aucune station "
     "d'outre-mer, ni le nom ou l'enseigne des stations : les enseignes viennent "
     "d'OpenStreetMap, qui en couvre 99,4 % (mesure du 26/11/2026). Une station sans "
     "enseigne connue s'affiche par son adresse."

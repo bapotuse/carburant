@@ -83,10 +83,10 @@ def _verifier_emprise(lat: float, lon: float) -> None:
     if not (EMPRISE_LAT[0] <= lat <= EMPRISE_LAT[1] and EMPRISE_LON[0] <= lon <= EMPRISE_LON[1]):
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            titre="Position hors de France metropolitaine",
+            titre="Position hors de France métropolitaine",
             detail=(
                 f"La position ({lat}, {lon}) est hors de l'emprise couverte. Le flux "
-                "officiel ne contient que la France metropolitaine et la Corse : "
+                "officiel ne contient que la France métropolitaine et la Corse : "
                 "aucune station d'outre-mer n'y figure."
             ),
             type_=f"{BASE_TYPE}#position-hors-emprise",
@@ -214,8 +214,8 @@ async def proches(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
             titre="Carburant inconnu",
             detail=(
-                f"'{carburant}' n'est pas un carburant publie. "
-                f"Valeurs acceptees : {', '.join(CARBURANTS)}."
+                f"« {carburant} » n'est pas un carburant publié. "
+                f"Valeurs acceptées : {', '.join(CARBURANTS)}."
             ),
             type_=f"{BASE_TYPE}#carburant-inconnu",
             extra={"carburants_acceptes": list(CARBURANTS)},
@@ -353,7 +353,7 @@ async def meilleure(
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
             titre="Carburant inconnu",
-            detail=f"« {carburant} » n'existe pas. Valeurs acceptees : {', '.join(CARBURANTS)}.",
+            detail=f"« {carburant} » n'existe pas. Valeurs acceptées : {', '.join(CARBURANTS)}.",
             type_=f"{BASE_TYPE}#carburant-inconnu",
         )
     _verifier_emprise(lat, lon)
@@ -514,7 +514,7 @@ async def historique_station(
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
             titre="Carburant inconnu",
-            detail=f"« {carburant} » n'existe pas. Valeurs acceptees : {', '.join(CARBURANTS)}.",
+            detail=f"« {carburant} » n'existe pas. Valeurs acceptées : {', '.join(CARBURANTS)}.",
             type_=f"{BASE_TYPE}#carburant-inconnu",
         )
     station, _ = await fiche(requete.app.state.pool, station_id)

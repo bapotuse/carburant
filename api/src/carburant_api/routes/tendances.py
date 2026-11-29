@@ -13,6 +13,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from carburant_api.cache import poser_entetes
 from carburant_api.erreurs import BASE_TYPE, ProblemeAPI
+from carburant_api.requetes.departements import departements as lire_departements
 from carburant_api.requetes.tendances import (
     JOURS_MAX,
     RechercheTendance,
@@ -20,10 +21,12 @@ from carburant_api.requetes.tendances import (
     serie,
 )
 from carburant_api.schemas.tendances import (
+    Departement,
     Empreinte,
     FacteurEmission,
     PointSerie,
     ReponseComparaison,
+    ReponseDepartements,
     ReponseEmpreinte,
     ReponseTendance,
 )
@@ -47,7 +50,7 @@ def _verifier_carburant(carburant: str) -> None:
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
             titre="Carburant inconnu",
-            detail=f"« {carburant} » n'existe pas. Valeurs acceptees : {', '.join(CARBURANTS)}.",
+            detail=f"« {carburant} » n'existe pas. Valeurs acceptées : {', '.join(CARBURANTS)}.",
             type_=f"{BASE_TYPE}#carburant-inconnu",
         )
 
@@ -100,17 +103,17 @@ async def tendances(
     if departement is not None and reseau is not None:
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            titre="Deux decoupages demandes",
+            titre="Deux découpages demandés",
             detail=(
-                "`departement` et `reseau` s'excluent : une serie porte sur un seul "
-                "decoupage a la fois."
+                "`departement` et `reseau` s'excluent : une série porte sur un seul "
+                "découpage à la fois."
             ),
             type_=f"{BASE_TYPE}#decoupages-incompatibles",
         )
     if reseau is not None and reseau not in ("autoroute", "route"):
         raise ProblemeAPI(
             statut=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            titre="Reseau inconnu",
+            titre="Réseau inconnu",
             detail="`reseau` accepte « autoroute » ou « route ».",
             type_=f"{BASE_TYPE}#reseau-inconnu",
         )
@@ -202,10 +205,10 @@ async def empreinte(
     if not lignes:
         raise ProblemeAPI(
             statut=status.HTTP_503_SERVICE_UNAVAILABLE,
-            titre="Facteur d'emission indisponible",
+            titre="Facteur d'émission indisponible",
             detail=(
-                "Aucun facteur d'emission n'est charge pour ce carburant. "
-                "La commande `etl facteurs` n'a pas encore tourne."
+                "Aucun facteur d'émission n'est chargé pour ce carburant. "
+                "La commande `etl facteurs` n'a pas encore tourné."
             ),
             type_=f"{BASE_TYPE}#facteur-absent",
         )
@@ -252,8 +255,8 @@ async def comparaison(
     if not lignes:
         raise ProblemeAPI(
             statut=status.HTTP_503_SERVICE_UNAVAILABLE,
-            titre="Facteurs d'emission indisponibles",
-            detail="Aucun facteur n'est charge. La commande `etl facteurs` n'a pas tourne.",
+            titre="Facteurs d'émission indisponibles",
+            detail="Aucun facteur n'est chargé. La commande `etl facteurs` n'a pas tourné.",
             type_=f"{BASE_TYPE}#facteur-absent",
         )
     empreintes = [
@@ -272,9 +275,39 @@ async def comparaison(
         # l'E85 est reelle et connue, mais l'annoncer en pourcentage demanderait une
         # reference. Voir docs/a-verifier.md.
         avertissement=(
-            "Comparaison a volume egal, pas a distance egale : pour parcourir la meme "
-            "distance, un vehicule ne consomme pas le meme volume d'E85 que d'essence."
+            "Comparaison à volume égal, pas à distance égale : pour parcourir la même "
+            "distance, un véhicule ne consomme pas le même volume d'E85 que d'essence."
         ),
     )
     poser_entetes(reponse, corps, max_age=_duree_cache_tendances())
+    return corps
+
+
+@routeur.get(
+    "/departements",
+    summary="Departements couverts",
+    description=(
+        "Les departements sur lesquels une serie peut porter, avec le nombre de "
+        "stations actives de chacun.\n\n"
+        "**La liste est lue dans les stations, pas recopiee.** Une table de reference "
+        "ecrite a la main divergerait du jour ou le flux changerait, et proposerait un "
+        "decoupage sans donnee derriere -- ou en cacherait un."
+    ),
+    response_model=ReponseDepartements,
+)
+async def departements(requete: Request, reponse: Response) -> ReponseDepartements:
+    """Les departements ayant au moins une station active."""
+    lignes = await lire_departements(requete.app.state.pool)
+    corps = ReponseDepartements(
+        departements=[
+            Departement(
+                code=str(ligne["code"]),
+                nom=str(ligne["nom"]),
+                stations=int(ligne["stations"]),
+            )
+            for ligne in lignes
+        ]
+    )
+    # Les departements ne bougent pas d'une collecte a l'autre : un jour de cache.
+    poser_entetes(reponse, corps, max_age=86_400)
     return corps
