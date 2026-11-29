@@ -98,7 +98,13 @@ def _afficher(jeux: list[dict[str, Any]]) -> None:
         print(f"    {jeu.get('page')}", flush=True)
         org = (jeu.get("organization") or {}).get("name")
         print(f"    organisation : {org} | maj : {jeu.get('last_update')}", flush=True)
-        for ressource in (jeu.get("resources") or [])[:4]:
+        # L'API v2 rend `resources` sous forme d'objet de lien, pas de liste : le
+        # decoupage levait un KeyError et arretait toute la reconnaissance.
+        ressources = jeu.get("resources")
+        if not isinstance(ressources, list):
+            print(f"      (ressources non listees : {type(ressources).__name__})", flush=True)
+            continue
+        for ressource in ressources[:4]:
             print(
                 f"      - [{ressource.get('format')}] {ressource.get('title')}\n"
                 f"        {ressource.get('url')}",
