@@ -144,7 +144,19 @@ def legifrance(client: httpx.Client) -> None:
     print(f"  articles cites dans la page : {articles or 'aucun'}", flush=True)
 
 
-def _lire_xlsx(contenu: bytes, lignes_max: int = 12) -> list[list[str]]:
+def _feuilles(contenu: bytes) -> list[str]:
+    """Les noms des feuilles du classeur, dans l'ordre du classeur."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    espace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(contenu)) as archive:
+        racine = ET.fromstring(archive.read("xl/workbook.xml"))
+        return [f.get("name") or "?" for f in racine.iter(f"{espace}sheet")]
+
+
+def _lire_xlsx(contenu: bytes, lignes_max: int = 12, feuille_num: int = 1) -> list[list[str]]:
     """Les premieres lignes de la premiere feuille d'un xlsx, sans dependance.
 
     `openpyxl` ferait cela en trois lignes, mais ajouter une dependance au projet
@@ -157,14 +169,14 @@ def _lire_xlsx(contenu: bytes, lignes_max: int = 12) -> list[list[str]]:
 
     espace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     with zipfile.ZipFile(io.BytesIO(contenu)) as archive:
-        noms = [n for n in archive.namelist() if n.startswith("xl/worksheets/sheet")]
-        if not noms:
+        noms = sorted(n for n in archive.namelist() if n.startswith("xl/worksheets/sheet"))
+        if len(noms) < feuille_num:
             return []
         partagees: list[str] = []
         if "xl/sharedStrings.xml" in archive.namelist():
             racine = ET.fromstring(archive.read("xl/sharedStrings.xml"))
             partagees = ["".join(n.itertext()) for n in racine.findall(f"{espace}si")]
-        feuille = ET.fromstring(archive.read(sorted(noms)[0]))
+        feuille = ET.fromstring(archive.read(noms[feuille_num - 1]))
         lignes: list[list[str]] = []
         for ligne in feuille.iter(f"{espace}row"):
             cellules: list[str] = []
@@ -187,12 +199,21 @@ def historique(client: httpx.Client) -> None:
     if reponse is None or reponse.status_code != 200:
         return
     try:
-        lignes = _lire_xlsx(reponse.content)
+        noms = _feuilles(reponse.content)
+        print(f"  feuilles : {noms}", flush=True)
+        # Toutes les feuilles, et **tous** les en-tetes : la premiere lecture n'avait
+        # affiche que douze colonnes et laissait croire que le fichier ne portait que
+        # des moyennes europeennes.
+        for numero in range(1, min(len(noms), 6) + 1):
+            print(f"\n  -- feuille {numero} ({noms[numero - 1]})", flush=True)
+            lignes = _lire_xlsx(reponse.content, lignes_max=5, feuille_num=numero)
+            for rang, ligne in enumerate(lignes, start=1):
+                print(f"    {rang:>2} ({len(ligne)} colonnes)", flush=True)
+                for colonne, valeur in enumerate(ligne, start=1):
+                    if valeur:
+                        print(f"        {colonne:>3}. {valeur[:70]}", flush=True)
     except Exception as erreur:  # un rapport muet n'est pas un rapport
         print(f"  lecture impossible : {type(erreur).__name__} {erreur}", flush=True)
-        return
-    for numero, ligne in enumerate(lignes, start=1):
-        print(f"  {numero:>3} | {' | '.join(c[:28] for c in ligne[:12])}", flush=True)
 
 
 def autres(client: httpx.Client) -> None:
