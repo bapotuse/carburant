@@ -2,5 +2,9 @@
 .output/
 node_modules/
 openapi.json
+# Styles de carte produits par infra/scripts/recolorer-carte.py : les reformater
+# ferait diverger le fichier versionne de la sortie du script, et le diff d'une
+# recoloration deviendrait illisible.
+public/carte/
 app/api/genere/
 pnpm-lock.yaml

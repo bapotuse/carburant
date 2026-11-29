@@ -17,21 +17,9 @@ import {
   stationsProches,
 } from '../composables/api'
 import { baseApi } from '../composables/api'
-import { ageRelatif, entier } from '../composables/formats'
+import { ageRelatif, type CodeCarburant, entier } from '../composables/formats'
 
 type Lieu = { latitude: number; longitude: number; libelle: string }
-
-const CARBURANTS = [
-  { code: 'gazole', libelle: 'Gazole' },
-  { code: 'e10', libelle: 'SP95-E10' },
-  { code: 'sp98', libelle: 'SP98' },
-  { code: 'sp95', libelle: 'SP95' },
-  { code: 'e85', libelle: 'E85' },
-  { code: 'gplc', libelle: 'GPLc' },
-] as const
-
-/** Les six codes de carburant, dérivés de la table ci-dessus : une seule source. */
-type CodeCarburant = (typeof CARBURANTS)[number]['code']
 
 const carburant = ref<CodeCarburant>('gazole')
 const lieu = ref<Lieu | null>(null)
@@ -175,13 +163,7 @@ useHead({
 
     <!-- Zone du pouce : tout ce qui se touche est ici, en bas. -->
     <div class="commandes">
-      <fieldset class="carburants">
-        <legend class="lecteur-seul">Carburant</legend>
-        <label v-for="c in CARBURANTS" :key="c.code" class="carburants__choix">
-          <input v-model="carburant" type="radio" name="carburant" :value="c.code" />
-          <PastilleCarburant :code="c.code" />
-        </label>
-      </fieldset>
+      <ChoixCarburant v-model="carburant" />
 
       <ChampAdresse @choisi="surLieuChoisi" @erreur="(m) => (erreur = m)" />
     </div>
@@ -319,66 +301,5 @@ useHead({
   padding-block-end: calc(var(--e-3) + env(safe-area-inset-bottom));
   background: var(--fond);
   border-block-start: 1px solid var(--ligne);
-}
-
-.carburants {
-  display: flex;
-  gap: var(--e-2);
-  overflow-x: auto;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  /* Mesuré : sans cette ligne, l'accueil déborde de 191 px à 375 px de large.
-     Les navigateurs appliquent `min-inline-size: min-content` aux `fieldset`, et
-     la largeur minimale d'une rangée flex non rétrécissable est la somme de ses
-     six pastilles — 550 px. Cette règle UA l'emporte sur le fait qu'`overflow-x`
-     fasse de la boîte un conteneur de défilement. */
-  min-inline-size: 0;
-  /* Le doigt fait défiler les carburants sans que la page bouge. */
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-
-.carburants::-webkit-scrollbar {
-  display: none;
-}
-
-.carburants__choix {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  /* Bloc conteneur du bouton radio masqué. Sans cela, son ancêtre positionné est
-     `.commandes` (`position: sticky`) : le radio échappe au conteneur de
-     défilement des carburants et sa position se compte dans le débordement de la
-     page. Mesuré : 125 px de défilement horizontal sur un écran de 375 px. */
-  position: relative;
-  min-block-size: var(--cible-min);
-  padding-inline: var(--e-3);
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon-pastille);
-  cursor: pointer;
-}
-
-/* Le bouton radio reste présent pour le clavier et les lecteurs d'écran : il est
-   masqué visuellement, pas supprimé. */
-.carburants__choix input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  /* `base.css` impose 44 px de haut à tout `input` : ici c'est l'étiquette qui
-     porte la cible tactile, et le radio doit vraiment faire 1 px. */
-  min-block-size: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.carburants__choix:has(input:checked) {
-  background: var(--surface);
-  border-color: var(--encre);
-}
-
-.carburants__choix:has(input:focus-visible) {
-  outline: 2px solid var(--terracotta-texte);
-  outline-offset: 2px;
 }
 </style>

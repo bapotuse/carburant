@@ -76,4 +76,4 @@ repos:
         entry: bash -c 'cd web && pnpm exec prettier --write "${@#web/}"' --
         language: system
         files: '^web/.*\.(ts|mts|js|mjs|vue|css|json|md|yaml|yml)$'
-        exclude: '^web/(node_modules|\.nuxt|\.output)/|^web/openapi\.json$'
+        exclude: '^web/(node_modules|\.nuxt|\.output|public/carte)/|^web/openapi\.json$'

@@ -45,20 +45,26 @@ function origineApi(): string {
 }
 
 /** Ce que la page a le droit de charger. `{nonce}` est remplace a chaque requete. */
+const TUILES = 'https://tiles.openfreemap.org'
+
 function politique(nonce: string, api: string): string {
   return [
     "default-src 'self'",
-    // `data:` pour les SVG en ligne, `blob:` pour les tuiles de MapLibre (Jalon 5).
-    "img-src 'self' data: blob:",
+    // `data:` pour les SVG en ligne, `blob:` pour les tuiles rendues par MapLibre.
+    `img-src 'self' data: blob: ${TUILES}`,
     // `unsafe-inline` reste necessaire pour les styles : Vue pose des attributs
     // `style` calcules (la couleur d'une pastille de carburant, par exemple), et un
     // attribut de style releve de `style-src`. Les feuilles, elles, sont externes
     // (`features.inlineStyles: false` dans nuxt.config.ts).
     "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
+    // MapLibre charge ses glyphes depuis le meme hote que les tuiles.
+    `font-src 'self' ${TUILES}`,
     `script-src 'self' 'nonce-${nonce}'`,
-    `connect-src 'self'${api ? ` ${api}` : ''}`,
+    `connect-src 'self' ${TUILES}${api ? ` ${api}` : ''}`,
+    // MapLibre cree ses ouvriers depuis un `blob:` : sans cette ligne, la carte ne
+    // dessine rien et la console parle d'un ouvrier refuse.
     "worker-src 'self' blob:",
+    "child-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
