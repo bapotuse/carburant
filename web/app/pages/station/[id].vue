@@ -196,7 +196,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <article class="fiche">
+  <main id="principal" class="fiche">
     <header class="fiche__entete">
       <p class="fiche__fil">
         <NuxtLink to="/">Où faire le plein ?</NuxtLink>
@@ -327,7 +327,7 @@ onMounted(() => {
         </template>
       </p>
     </footer>
-  </article>
+  </main>
 </template>
 
 <style scoped>
