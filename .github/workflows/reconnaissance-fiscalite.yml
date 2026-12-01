@@ -34,3 +34,7 @@ jobs:
 
       - name: Interroger
         run: uv run python infra/scripts/reconnaissance_fiscalite.py
+
+      - name: La forme des feuilles « VAT » et « Excise duties »
+        if: always()
+        run: uv run python infra/scripts/reconnaissance_bulletin_colonnes.py
