@@ -1,7 +1,7 @@
 """Erreurs au format `application/problem+json` (RFC 9457).
 
-Une erreur doit etre exploitable telle quelle, par un humain comme par un modele de
-langage : le serveur MCP relaie ces messages a un assistant, et « 422 Unprocessable
+Une erreur doit être exploitable telle quelle, par un humain comme par un modele de
+langage : le serveur MCP relaie ces messages à un assistant, et « 422 Unprocessable
 Entity » ne lui apprend rien. Chaque probleme porte donc un `detail` qui dit ce qui
 ne va pas **et** ce qu'il faut faire.
 """
@@ -20,7 +20,7 @@ BASE_TYPE: Final = "https://github.com/bapotuse/carburant/blob/main/docs/specs/a
 
 
 class ProblemeAPI(Exception):
-    """Une erreur metier, destinee a etre rendue en problem+json."""
+    """Une erreur metier, destinee à être rendue en problem+json."""
 
     def __init__(
         self,

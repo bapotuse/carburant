@@ -13,14 +13,14 @@ export interface paths {
         };
         /**
          * Les chiffres du jour
-         * @description Quatre anecdotes calculees depuis la base, pour un carburant :
+         * @description Quatre anecdotes calculées depuis la base, pour un carburant :
          *
-         *     1. **ecart_du_jour** — l'ecart entre la station la moins chere et la plus chere de France aujourd'hui, les deux stations nommees ;
-         *     2. **departement_moins_cher** — sur les sept derniers jours calcules ;
-         *     3. **surcout_autoroute** — ce que coute en plus un plein de 50 L sur autoroute ;
-         *     4. **jour_semaine_moins_cher** — le jour de la semaine historiquement le moins cher, **tendance de fond retiree** : le prix est passe de 1,07 EUR a 1,86 EUR en seize ans, et moyenner les prix par jour de la semaine mesurerait cette hausse, pas l'effet du jour.
+         *     1. **ecart_du_jour** — l'écart entre la station la moins chère et la plus chère de France aujourd'hui, les deux stations nommées ;
+         *     2. **departement_moins_cher** — sur les sept derniers jours calculés ;
+         *     3. **surcout_autoroute** — ce que coûte en plus un plein de 50 L sur autoroute ;
+         *     4. **jour_semaine_moins_cher** — le jour de la semaine historiquement le moins cher, **tendance de fond retirée** : le prix est passé de 1,07 EUR à 1,86 EUR en seize ans, et moyenner les prix par jour de la semaine mesurerait cette hausse, pas l'effet du jour.
          *
-         *     **Chaque anecdote a un seuil minimal de donnees.** Sous son seuil, elle n'est pas approximee : elle apparait dans `indisponibles` avec sa raison et la mesure obtenue. Sur une base fraichement amorcee, les anecdotes historiques sont donc absentes, et elles le disent.
+         *     **Chaque anecdote a un seuil minimal de données.** Sous son seuil, elle n'est pas approximée : elle apparaît dans `indisponibles` avec sa raison et la mesure obtenue. Sur une base fraîchement amorcée, les anecdotes historiques sont donc absentes, et elles le disent.
          */
         get: operations["anecdotes_du_jour_v1_anecdotes_du_jour_get"];
         put?: never;
@@ -40,13 +40,13 @@ export interface paths {
         };
         /**
          * Composition d'un litre : produit, accise, TVA
-         * @description Decompose le prix d'un litre en trois parts, pour les carburants que le bulletin petrolier hebdomadaire de la Commission europeenne publie.
+         * @description Décompose le prix d'un litre en trois parts, pour les carburants que le bulletin pétrolier hebdomadaire de la Commission européenne publie.
          *
-         *     **La TVA porte sur le prix accise comprise** : elle vaut le prix TTC multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. L'erreur represente huit centimes sur un gazole a 1,75 EUR.
+         *     **La TVA porte sur le prix accise comprise** : elle vaut le prix TTC multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. L'erreur représente huit centimes sur un gazole à 1,75 EUR.
          *
-         *     **La part « produit » est obtenue par difference**, pour que les trois parts retombent exactement sur le prix affiche. `ecart_centimes` mesure la distance avec le prix hors taxes publie : au-dela d'un centime, la decomposition ne tient plus et l'ETL refuse de charger.
+         *     **La part « produit » est obtenue par différence**, pour que les trois parts retombent exactement sur le prix affiche. `ecart_centimes` mesure la distance avec le prix hors taxes publie : au-delà d'un centime, la décomposition ne tient plus et l'ETL refuse de charger.
          *
-         *     Les prix sont des **moyennes nationales hebdomadaires** relevees par la Commission, pas les prix de nos stations.
+         *     Les prix sont des **moyennes nationales hebdomadaires** relevées par la Commission, pas les prix de nos stations.
          */
         get: operations["composition_prix_v1_composition_prix_get"];
         put?: never;
@@ -65,10 +65,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Departements couverts
-         * @description Les departements sur lesquels une serie peut porter, avec le nombre de stations actives de chacun.
+         * Départements couverts
+         * @description Les départements sur lesquels une série peut porter, avec le nombre de stations actives de chacun.
          *
-         *     **La liste est lue dans les stations, pas recopiee.** Une table de reference ecrite a la main divergerait du jour ou le flux changerait, et proposerait un decoupage sans donnee derriere -- ou en cacherait un.
+         *     **La liste est lue dans les stations, pas recopiée.** Une table de référence écrite à la main divergerait du jour où le flux changerait, et proposerait un découpage sans donnée derrière -- ou en cacherait un.
          */
         get: operations["departements_v1_departements_get"];
         put?: never;
@@ -88,9 +88,9 @@ export interface paths {
         };
         /**
          * Empreinte carbone d'un plein
-         * @description Multiplie un volume par le facteur d'emission du carburant, tel que publie par la Base Carbone de l'ADEME.
+         * @description Multiplie un volume par le facteur d'émission du carburant, tel que publié par la Base Carbone de l'ADEME.
          *
-         *     **Le facteur est rendu avec sa provenance complete** : libelle exact de l'ADEME, perimetre, periode de validite, version du jeu et URL. Un chiffre d'empreinte carbone sans sa source ne vaut rien.
+         *     **Le facteur est rendu avec sa provenance complète** : libellé exact de l'ADEME, périmètre, période de validité, version du jeu et URL. Un chiffre d'empreinte carbone sans sa source ne vaut rien.
          */
         get: operations["empreinte_v1_empreinte_get"];
         put?: never;
@@ -109,8 +109,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Empreinte comparee des six carburants
-         * @description Le meme volume, dans les six carburants, pour voir ce que change le choix du carburant. Attention : comparer litre pour litre n'est pas comparer kilometre pour kilometre -- un vehicule ne consomme pas le meme volume d'E85 que de gazole. Le champ `avertissement` le rappelle.
+         * Empreinte comparée des six carburants
+         * @description Le même volume, dans les six carburants, pour voir ce que change le choix du carburant. Attention : comparer litre pour litre n'est pas comparer kilomètre pour kilomètre -- un véhicule ne consomme pas le même volume d'E85 que de gazole. Le champ `avertissement` le rappelle.
          */
         get: operations["comparaison_v1_empreinte_comparaison_get"];
         put?: never;
@@ -129,12 +129,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Geocoder une adresse ou un lieu
-         * @description Transforme un texte libre en coordonnees, via la Geoplateforme IGN, en se limitant a la France.
+         * Géocoder une adresse ou un lieu
+         * @description Transforme un texte libre en coordonnées, via la Geoplateforme IGN, en se limitant à la France.
          *
-         *     **Le champ `ambigu` est le plus important de la reponse.** Quand il vaut `true`, il ne faut pas choisir le premier candidat : il faut demander de preciser. « le Prado » a Marseille designe deux avenues distantes de 1,2 km dont les scores different de 0,009 point.
+         *     **Le champ `ambigu` est le plus important de la réponse.** Quand il vaut `true`, il ne faut pas choisir le premier candidat : il faut demander de préciser. « le Prado » à Marseille désigne deux avenues distantes de 1,2 km dont les scores différent de 0,009 point.
          *
-         *     Les resultats sont mis en cache 24 heures.
+         *     Les résultats sont mis en cache 24 heures.
          */
         get: operations["geocode_v1_geocode_get"];
         put?: never;
@@ -153,8 +153,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Etat des donnees et des sources
-         * @description Derniere collecte, volumes, carburants publies, limites de couverture et attributions. C'est ici qu'on verifie que les donnees affichees sont fraiches, et d'ou elles viennent.
+         * État des données et des sources
+         * @description Dernière collecte, volumes, carburants publiés, limites de couverture et attributions. C'est ici qu'on vérifie que les données affichées sont fraîches, et d'ou elles viennent.
          */
         get: operations["meta_v1_meta_get"];
         put?: never;
@@ -173,8 +173,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Etat de sante du service
-         * @description Renvoie 200 si la base repond et que la derniere collecte reussie est plus recente que le seuil configure, 503 sinon. Destine aux sondes de surveillance : la reponse n'est jamais mise en cache.
+         * État de santé du service
+         * @description Renvoie 200 si la base répond et que la dernière collecte réussie est plus récente que le seuil configuré, 503 sinon. Destiné aux sondes de surveillance : la réponse n'est jamais mise en cache.
          */
         get: operations["sante_v1_sante_get"];
         put?: never;
@@ -193,14 +193,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * La station au cout reel le plus bas, detour compris
-         * @description **La station la moins chere n'est pas toujours la moins chere.** Faire six kilometres de plus pour gagner trois centimes au litre coute plus que ca ne rapporte. Cet endpoint classe les stations sur le cout reel :
+         * La station au coût réel le plus bas, détour compris
+         * @description **La station la moins chère n'est pas toujours la moins chère.** Faire six kilomètres de plus pour gagner trois centimes au litre coûte plus que ca ne rapporte. Cet endpoint classe les stations sur le coût réel :
          *
          *         cout_reel = prix x litres + prix x (2 x distance x consommation / 100)
          *
-         *     **Ce qui est ecarte** : les carburants en rupture, les prix perimes, les prix atypiques -- conserves et affiches ailleurs, mais on ne recommande pas un detour vers un prix dont on doute -- et les stations hors d'atteinte.
+         *     **Ce qui est écarté** : les carburants en rupture, les prix périmés, les prix atypiques -- conservés et affichés ailleurs, mais on ne recommande pas un détour vers un prix dont on doute -- et les stations hors d'atteinte.
          *
-         *     **Les hypotheses du calcul sont dans la reponse**, champ `hypotheses` : aller-retour, carburant du trajet valorise au prix de la station, distance routiere estimee. Un chiffre qu'on ne peut pas refaire soi-meme n'a pas sa place devant quelqu'un qui va rouler sur la foi de ce qu'on lui dit.
+         *     **Les hypothèses du calcul sont dans la réponse**, champ `hypotheses` : aller-retour, carburant du trajet valorisé au prix de la station, distance routière estimée. Un chiffre qu'on ne peut pas refaire soi-même n'a pas sa place devant quelqu'un qui va rouler sur la foi de ce qu'on lui dit.
          */
         get: operations["meilleure_v1_stations_meilleure_get"];
         put?: never;
@@ -220,11 +220,11 @@ export interface paths {
         };
         /**
          * Stations autour d'un point
-         * @description Renvoie les stations dans un rayon donne, triees par prix ou par distance.
+         * @description Renvoie les stations dans un rayon donné, triées par prix ou par distance.
          *
-         *     **Ce qui est ecarte** : les stations inactives, les carburants declares en rupture, et les prix perimes -- ceux dont le dernier changement remonte a plus de 30 jours. Les prix *anciens* (7 a 30 jours) sont **gardes** : les ecarter priverait l'utilisateur de stations qui existent et vendent au prix affiche. Chaque prix porte sa date et sa classe de fraicheur, a afficher.
+         *     **Ce qui est écarté** : les stations inactives, les carburants déclarés en rupture, et les prix périmés -- ceux dont le dernier changement remonte à plus de 30 jours. Les prix *anciens* (7 à 30 jours) sont **gardés** : les écarter priverait l'utilisateur de stations qui existent et vendent au prix affiche. Chaque prix porte sa date et sa classe de fraîcheur, à afficher.
          *
-         *     La distance est a vol d'oiseau. Le trajet reel est plus long : `/v1/stations/meilleure` tiendra compte du detour.
+         *     La distance est à vol d'oiseau. Le trajet réel est plus long : `/v1/stations/meilleure` tiendra compte du détour.
          */
         get: operations["proches_v1_stations_proches_get"];
         put?: never;
@@ -243,12 +243,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Fiche complete d'une station
+         * Fiche complète d'une station
          * @description Tout ce qu'on sait d'une station : adresse, enseigne, services, horaires, et **tous** ses carburants.
          *
-         *     Contrairement a une recherche, une fiche ne cache rien : les prix perimes et les carburants en rupture y figurent, avec leur date et leur etat. Un prix de deux mois n'est pas une raison de faire comme s'il n'existait pas, c'est une raison de le dater.
+         *     Contrairement à une recherche, une fiche ne cache rien : les prix périmés et les carburants en rupture y figurent, avec leur date et leur état. Un prix de deux mois n'est pas une raison de faire comme s'il n'existait pas, c'est une raison de le dater.
          *
-         *     L'enseigne vient d'OpenStreetMap (licence ODbL) et porte la facon dont elle a ete trouvee : un rapprochement geographique merite plus de prudence qu'une correspondance d'identifiant officiel.
+         *     L'enseigne vient d'OpenStreetMap (licence ODbL) et porte la façon dont elle a été trouvée : un rapprochement géographique mérite plus de prudence qu'une correspondance d'identifiant officiel.
          */
         get: operations["fiche_station_v1_stations__station_id__get"];
         put?: never;
@@ -268,9 +268,9 @@ export interface paths {
         };
         /**
          * Historique des prix d'une station
-         * @description Les changements de prix d'une station, du plus recent au plus ancien.
+         * @description Les changements de prix d'une station, du plus récent au plus ancien.
          *
-         *     Le grain de la base etant « un changement de prix », cet historique est **exactement ce que la source a publie** : aucun echantillonnage, aucun lissage, aucune interpolation. Entre deux changements, le prix n'a pas bouge.
+         *     Le grain de la base étant « un changement de prix », cet historique est **exactement ce que la source a publié** : aucun échantillonnage, aucun lissage, aucune interpolation. Entre deux changements, le prix n'a pas bouge.
          */
         get: operations["historique_station_v1_stations__station_id__historique_get"];
         put?: never;
@@ -289,14 +289,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Evolution du prix d'un carburant
-         * @description Serie journaliere du prix d'un carburant, en France, dans un departement ou sur un reseau.
+         * Évolution du prix d'un carburant
+         * @description Série journalière du prix d'un carburant, en France, dans un département ou sur un reseau.
          *
-         *     **Ces moyennes portent sur les prix en vigueur chaque jour, pas sur les seuls prix modifies ce jour-la.** La distinction n'est pas un detail : le flux ne publie que les changements, et moyenner les changements reviendrait a ne compter que les stations qui bougent souvent leurs prix.
+         *     **Ces moyennes portent sur les prix en vigueur chaque jour, pas sur les seuls prix modifiés ce jour-la.** La distinction n'est pas un détail : le flux ne publie que les changements, et moyenner les changements reviendrait à ne compter que les stations qui bougent souvent leurs prix.
          *
-         *     Sont ecartes du calcul les prix atypiques, les prix perimes et les carburants en rupture. Le champ `exclus` compte les prix atypiques ecartes : un agregat doit dire sur quoi il ne porte pas.
+         *     Sont écartés du calcul les prix atypiques, les prix périmés et les carburants en rupture. Le champ `exclus` compte les prix atypiques écartés : un agrégat doit dire sur quoi il ne porte pas.
          *
-         *     Les premiers jours d'une periode amorcee reposent sur un historique encore incomplet : leur champ `stations` est nettement plus bas, c'est a cela qu'on les reconnait.
+         *     Les premiers jours d'une période amorcée reposent sur un historique encore incomplet : leur champ `stations` est nettement plus bas, c'est à cela qu'on les reconnait.
          */
         get: operations["tendances_v1_tendances_get"];
         put?: never;
@@ -336,7 +336,7 @@ export interface components {
         };
         /**
          * Candidat
-         * @description Un lieu propose par le geocodeur.
+         * @description Un lieu propose par le géocodeur.
          */
         Candidat: {
             /**
@@ -1066,24 +1066,24 @@ export interface components {
         };
         /**
          * ReponseGeocode
-         * @description Resultat d'un geocodage, avec son verdict d'ambiguite.
+         * @description Résultat d'un géocodage, avec son verdict d'ambiguïté.
          */
         ReponseGeocode: {
             /**
              * Ambigu
-             * @description Vrai quand le meilleur score est sous 0,80, ou quand les deux premiers candidats sont separes de moins de 0,05. Dans ce cas il faut **demander de preciser** plutot que de choisir : « le Prado » peut designer deux avenues distantes de 1,2 km.
+             * @description Vrai quand le meilleur score est sous 0,80, ou quand les deux premiers candidats sont séparés de moins de 0,05. Dans ce cas il faut **demander de préciser** plutôt que de choisir : « le Prado » peut désigner deux avenues distantes de 1,2 km.
              * @example true
              */
             ambigu: boolean;
             /**
              * Candidats
-             * @description Classes par score decroissant, le meilleur d'abord.
+             * @description Classes par score décroissant, le meilleur d'abord.
              */
             candidats: components["schemas"]["Candidat"][];
             /**
              * Raison
-             * @description Pourquoi la requete est jugee ambigue, en clair.
-             * @example les deux premiers candidats sont separes de 0,013 point
+             * @description Pourquoi la requête est jugée ambiguë, en clair.
+             * @example les deux premiers candidats sont séparés de 0,013 point
              */
             raison?: string | null;
             /**
@@ -1163,18 +1163,18 @@ export interface components {
         };
         /**
          * ReponseMeta
-         * @description Etat des donnees et des sources.
+         * @description État des données et des sources.
          */
         ReponseMeta: {
             /**
              * Age Derniere Collecte Minutes
-             * @description Age de cette collecte, en minutes.
+             * @description Âge de cette collecte, en minutes.
              * @example 7
              */
             age_derniere_collecte_minutes?: number | null;
             /**
              * Carburants
-             * @description Les carburants publies par la source.
+             * @description Les carburants publiés par la source.
              * @example [
              *       "gazole",
              *       "sp95",
@@ -1187,20 +1187,20 @@ export interface components {
             carburants: string[];
             /**
              * Couverture
-             * @description Ce que les donnees couvrent, et ce qu'elles ne couvrent pas.
+             * @description Ce que les données couvrent, et ce qu'elles ne couvrent pas.
              */
             couverture: string;
             /**
              * Derniere Collecte
-             * @description Instant de la derniere collecte reussie, en UTC.
+             * @description Instant de la dernière collecte réussie, en UTC.
              * @example 2026-11-24T19:45:00Z
              */
             derniere_collecte?: string | null;
             /**
              * Prix Connus Environ
-             * @description **Estimation** du nombre de changements de prix historises, lue dans les statistiques de PostgreSQL. Le grain est le changement, pas la collecte : une station qui ne bouge pas son prix n'ajoute rien.
+             * @description **Estimation** du nombre de changements de prix historisés, lue dans les statistiques de PostgreSQL. Le grain est le changement, pas la collecte : une station qui ne bouge pas son prix n'ajoute rien.
              *
-             *     Pourquoi une estimation : les compter vraiment demande de parcourir 64 millions de lignes sur 242 partitions, soit une trentaine de secondes. Le chiffre sert a dire « environ 64 millions » en bas de page, pas a etre additionne. A afficher avec « environ ».
+             *     Pourquoi une estimation : les compter vraiment demande de parcourir 64 millions de lignes sur 242 partitions, soit une trentaine de secondes. Le chiffre sert à dire « environ 64 millions » en bas de page, pas à être additionne. A afficher avec « environ ».
              * @example 64062124
              */
             prix_connus_environ: number;
@@ -1208,7 +1208,7 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /**
              * Stations Actives
-             * @description Stations vues lors des dernieres collectes.
+             * @description Stations vues lors des dernières collectes.
              * @example 9825
              */
             stations_actives: number;
@@ -1305,34 +1305,34 @@ export interface components {
         };
         /**
          * Sante
-         * @description Etat de sante du service.
+         * @description État de santé du service.
          */
         Sante: {
             /**
              * Age Derniere Collecte Minutes
-             * @description Age de la derniere collecte **reussie**, en minutes. `null` si aucune collecte n'a encore abouti.
+             * @description Âge de la dernière collecte **réussie**, en minutes. `null` si aucune collecte n'a encore abouti.
              * @example 7
              */
             age_derniere_collecte_minutes?: number | null;
             /**
              * Age Max Minutes
-             * @description Seuil au dela duquel le service se declare degrade.
+             * @description Seuil au delà duquel le service se declare dégradé.
              * @example 60
              */
             age_max_minutes: number;
             /**
              * Base Joignable
-             * @description La base de donnees repond-elle ?
+             * @description La base de données répond-elle ?
              */
             base_joignable: boolean;
             /**
              * Schema Pret
-             * @description Les migrations ont-elles ete appliquees ? Une base qui repond avec un schema absent n'est pas la meme panne qu'une base injoignable : la reparation est `make migrate`, pas un redemarrage.
+             * @description Les migrations ont-elles été appliquées ? Une base qui répond avec un schéma absent n'est pas la même panne qu'une base injoignable : la réparation est `make migrate`, pas un redémarrage.
              */
             schema_pret: boolean;
             /**
              * Statut
-             * @description `ok` si la base repond **et** que la derniere collecte reussie est plus recente que le seuil configure. `degrade` sinon, avec un code 503.
+             * @description `ok` si la base répond **et** que la dernière collecte réussie est plus récente que le seuil configuré. `degrade` sinon, avec un code 503.
              * @example ok
              * @enum {string}
              */
@@ -1346,7 +1346,7 @@ export interface components {
         };
         /**
          * Source
-         * @description Une source de donnees, avec sa licence et son attribution.
+         * @description Une source de données, avec sa licence et son attribution.
          */
         Source: {
             /** Attribution */
@@ -1660,7 +1660,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1687,14 +1687,14 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseComposition"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Aucune composition chargee. La commande `etl fiscalite` n'a pas encore tourne. On refuse plutot que d'inventer une fiscalite. */
+            /** @description Aucune composition chargée. La commande `etl fiscalite` n'a pas encore tourne. On refuse plutôt que d'inventer une fiscalité. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1721,7 +1721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseDepartements"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1753,21 +1753,21 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseEmpreinte"];
                 };
             };
-            /** @description Carburant inconnu, ou volume hors bornes. */
+            /** @description Carburant inconnu, ou volume hors bornés. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Aucun facteur d'emission n'est charge pour ce carburant. On refuse plutot que d'inventer un chiffre d'empreinte carbone. */
+            /** @description Aucun facteur d'émission n'est charge pour ce carburant. On refuse plutôt que d'inventer un chiffre d'empreinte carbone. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1797,21 +1797,21 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseComparaison"];
                 };
             };
-            /** @description Volume hors bornes. */
+            /** @description Volume hors bornés. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Aucun facteur d'emission n'est charge. On refuse plutot que d'inventer un chiffre d'empreinte carbone. */
+            /** @description Aucun facteur d'émission n'est charge. On refuse plutôt que d'inventer un chiffre d'empreinte carbone. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1852,14 +1852,14 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Le geocodeur de l'IGN n'a pas repondu (problem+json). */
+            /** @description Le géocodeur de l'IGN n'a pas répondu (problem+json). */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -1886,7 +1886,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseMeta"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1904,7 +1904,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Le service est operationnel. */
+            /** @description Le service est opérationnel. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1913,7 +1913,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sante"];
                 };
             };
-            /** @description Base injoignable, ou donnees trop vieilles. */
+            /** @description Base injoignable, ou données trop vieilles. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1925,19 +1925,19 @@ export interface operations {
     meilleure_v1_stations_meilleure_get: {
         parameters: {
             query: {
-                /** @description Latitude, en degres decimaux. */
+                /** @description Latitude, en degrés décimaux. */
                 lat: number;
-                /** @description Longitude, en degres decimaux. */
+                /** @description Longitude, en degrés décimaux. */
                 lon: number;
                 /** @description Un des gazole, sp95, e10, sp98, e85, gplc. */
                 carburant: string;
-                /** @description Autonomie restante annoncee par le vehicule. On n'en consomme que 80 % : un tableau de bord est optimiste. */
+                /** @description Autonomie restante annoncée par le véhicule. On n'en consomme que 80 % : un tableau de bord est optimiste. */
                 autonomie_km?: number;
-                /** @description Volume du plein. Valeur pre-remplie, a ajuster ; ce n'est pas une moyenne mesuree. */
+                /** @description Volume du plein. Valeur pré-remplie, à ajuster ; ce n'est pas une moyenne mesurée. */
                 litres?: number;
-                /** @description Consommation du vehicule. Meme statut que `litres`. */
+                /** @description Consommation du véhicule. Même statut que `litres`. */
                 conso_l_100km?: number;
-                /** @description Nombre de stations renvoyees. */
+                /** @description Nombre de stations renvoyées. */
                 limite?: number;
             };
             header?: never;
@@ -1955,14 +1955,14 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseMeilleure"];
                 };
             };
-            /** @description Parametres invalides (problem+json). */
+            /** @description Paramètres invalides (problem+json). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1974,19 +1974,19 @@ export interface operations {
     proches_v1_stations_proches_get: {
         parameters: {
             query: {
-                /** @description Latitude du point de depart, en degres decimaux. */
+                /** @description Latitude du point de départ, en degrés décimaux. */
                 lat: number;
-                /** @description Longitude du point de depart, en degres decimaux. */
+                /** @description Longitude du point de départ, en degrés décimaux. */
                 lon: number;
-                /** @description Rayon de recherche en kilometres. */
+                /** @description Rayon de recherche en kilomètres. */
                 rayon_km?: number;
                 /** @description Limite la recherche a un carburant. Valeurs : gazole, sp95, e10, sp98, e85, gplc. */
                 carburant?: string | null;
                 /** @description `prix` du moins cher au plus cher, ou `distance`. */
                 tri?: components["schemas"]["Tri"];
-                /** @description Nombre maximal de stations renvoyees. */
+                /** @description Nombre maximal de stations renvoyées. */
                 limite?: number;
-                /** @description Nombre de stations a sauter (pagination). */
+                /** @description Nombre de stations à sauter (pagination). */
                 decalage?: number;
             };
             header?: never;
@@ -2004,14 +2004,14 @@ export interface operations {
                     "application/json": components["schemas"]["ReponseStationsProches"];
                 };
             };
-            /** @description Parametres invalides (problem+json). */
+            /** @description Paramètres invalides (problem+json). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -2057,7 +2057,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -2110,7 +2110,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -2124,11 +2124,11 @@ export interface operations {
             query: {
                 /** @description Un des gazole, sp95, e10, sp98, e85, gplc. */
                 carburant: string;
-                /** @description Code departement (`13`, `2A`). Absent : la France entiere. */
+                /** @description Code département (`13`, `2A`). Absent : la France entière. */
                 departement?: string | null;
                 /** @description `autoroute` ou `route`. Incompatible avec `departement`. */
                 reseau?: string | null;
-                /** @description Profondeur de la serie. */
+                /** @description Profondeur de la série. */
                 jours?: number;
             };
             header?: never;
@@ -2155,7 +2155,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La reponse porte un en-tete `Retry-After` en secondes. */
+            /** @description Trop de requetes : la limite est de 120 par minute et par adresse. La réponse porte un en-tête `Retry-After` en secondes. */
             429: {
                 headers: {
                     [name: string]: unknown;

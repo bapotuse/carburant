@@ -48,17 +48,17 @@ class ReponseTendance(BaseModel):
 
     carburant: str
     carburant_libelle: str
-    zone: str = Field(description="Ce sur quoi porte la serie : « France » ou un departement.")
+    zone: str = Field(description="Ce sur quoi porte la série : « France » ou un département.")
     jours: int
     prix_debut_eur_l: float | None = None
     prix_fin_eur_l: float | None = None
     variation_eur_l: float | None = Field(
-        default=None, description="Negatif quand le prix a baisse."
+        default=None, description="Negatif quand le prix à baisse."
     )
     variation_pourcent: float | None = None
     prix_min_eur_l: float | None = None
     prix_max_eur_l: float | None = None
-    points: int = Field(default=0, description="Jours couverts par la serie.")
+    points: int = Field(default=0, description="Jours couverts par la série.")
     texte: str
 
 
@@ -72,8 +72,8 @@ class ReponseEmpreinte(BaseModel):
     facteur_kg_co2e_par_litre: float
     source: dict[str, Any] = Field(
         description=(
-            "Provenance complete du facteur : libelle exact de l'ADEME, perimetre, "
-            "periode de validite, version du jeu et URL. **A citer avec le chiffre.**"
+            "Provenance complète du facteur : libellé exact de l'ADEME, périmètre, "
+            "période de validité, version du jeu et URL. **A citer avec le chiffre.**"
         )
     )
     texte: str
@@ -88,7 +88,7 @@ class ReponseComparaison(BaseModel):
         description="Un element par carburant : prix local quand il existe, CO2 du plein."
     )
     avertissement: str = Field(
-        description="Ce que la comparaison ne dit pas. A relayer, pas a resumer."
+        description="Ce que la comparaison ne dit pas. A relayer, pas à resumer."
     )
     source_co2: str
     texte: str
@@ -122,7 +122,7 @@ def _jours(periode: str) -> int:
 def _departement(zone: str) -> str | None:
     """Un code de département si `zone` en est un, sinon None.
 
-    On accepte les codes a deux chiffres et la Corse (2A, 2B). Un nom de departement
+    On accepte les codes à deux chiffres et la Corse (2A, 2B). Un nom de département
     demanderait une table des cent-un noms, qui n'existe pas encore dans le projet :
     on geocode alors la zone et on en tire le code postal.
     """
@@ -139,31 +139,31 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         name="tendance_prix",
         title="Évolution du prix d'un carburant",
         description=(
-            "L'evolution du prix d'un carburant sur une periode, en France ou dans un "
+            "L'évolution du prix d'un carburant sur une période, en France ou dans un "
             "departement.\n\n"
             "**Choisis cet outil** pour « le gazole a-t-il baisse ce mois-ci ? », "
             "« les prix montent-ils dans les Bouches-du-Rhone ? », « combien coutait le "
             "diesel il y a un an ? ». Pour un prix maintenant, prends "
             "`trouver_station_moins_chere`.\n\n"
-            "`zone` accepte « France », un code de departement (« 13 », « 2A ») ou un "
-            "lieu en texte libre, dont on tire le departement. `periode` accepte des "
-            "mots : « ce mois-ci », « sur un an », « 90 jours », « 2 ans ». Au-dela de "
+            "`zone` accepte « France », un code de département (« 13 », « 2A ») ou un "
+            "lieu en texte libre, dont on tire le département. `periode` accepte des "
+            "mots : « ce mois-ci », « sur un an », « 90 jours », « 2 ans ». Au-delà de "
             "cinq ans, renvoie l'utilisateur vers le site.\n\n"
             "**Ces moyennes portent sur les prix en vigueur chaque jour**, pas sur les "
-            "seuls prix modifies ce jour-la : le flux officiel ne publie que les "
+            "seuls prix modifiés ce jour-la : le flux officiel ne publie que les "
             "changements, et moyenner les changements ne compterait que les stations "
-            "qui bougent souvent. Les prix atypiques et perimes sont ecartes du calcul.\n\n"
-            "La serie commence en 2007. Si `points` est bien plus petit que `jours`, "
-            "c'est que la periode demandee depasse l'historique charge : dis-le."
+            "qui bougent souvent. Les prix atypiques et périmés sont écartés du calcul.\n\n"
+            "La série commence en 2007. Si `points` est bien plus petit que `jours`, "
+            "c'est que la période demandée depasse l'historique charge : dis-le."
         ),
         annotations=LECTURE_SEULE,
     )
     async def tendance_prix(
         zone: Annotated[
-            # `str | int` : un code de departement s'ecrit « 13 » et un client le
+            # `str | int` : un code de département s'ecrit « 13 » et un client le
             # passe volontiers en nombre. Voir la note de `prix_station`.
             str | int,
-            Field(description="« France », un code de departement, ou un lieu."),
+            Field(description="« France », un code de département, ou un lieu."),
         ] = "France",
         carburant: Annotated[str, Field(description="Carburant, synonymes acceptes.")] = "gazole",
         periode: Annotated[
@@ -180,7 +180,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 departement = _departement(texte_zone)
                 if departement is None:
                     place = await geocoder(client, texte_zone)
-                    # Le code postal donne le departement, sauf en Corse ou 20xxx
+                    # Le code postal donne le département, sauf en Corse ou 20xxx
                     # couvre 2A et 2B : on ne devine pas, on reste national et on le dit.
                     if place.code_postal and not place.code_postal.startswith("20"):
                         departement = place.code_postal[:2]
@@ -202,7 +202,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 jours=jours,
                 texte=(
                     f"Aucune donnee de {libelle(code)} pour {nom_zone} sur cette periode. "
-                    "L'historique commence en 2007, mais un departement peut manquer de "
+                    "L'historique commence en 2007, mais un département peut manquer de "
                     "stations certains jours."
                 ),
             )
@@ -231,7 +231,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 # Tournure sans verbe apres le nombre : « 1 jour sont couverts » et
                 # « 2 jour est couvert » sont tous deux faux, et accorder un verbe en
                 # plus du nom pour une phrase d'avertissement ne vaut pas la peine.
-                " Attention, la periode demandee depasse l'historique disponible pour "
+                " Attention, la période demandée depasse l'historique disponible pour "
                 f"cette zone : {pluriel(len(points), 'jour')} couvert"
                 f"{'s' if len(points) > 1 else ''} sur {jours}."
             )
@@ -255,21 +255,21 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         name="empreinte_carbone_plein",
         title="Empreinte carbone d'un plein",
         description=(
-            "Le CO2 equivalent d'un plein, a partir des facteurs d'emission de la Base "
+            "Le CO2 équivalent d'un plein, à partir des facteurs d'émission de la Base "
             "Carbone de l'ADEME.\n\n"
             "**Choisis cet outil** pour « combien de CO2 pour un plein de 50 L de "
             "gazole ? », « quel carburant pollue le moins ? » (avec "
             "`comparer_carburants` pour les six).\n\n"
-            "**Cite la source avec le chiffre.** La reponse porte le libelle exact de "
-            "l'ADEME, le perimetre geographique, la periode de validite, la version du "
-            "jeu de donnees et son URL. Un facteur d'emission sans sa source ne vaut "
+            "**Cite la source avec le chiffre.** La réponse porte le libellé exact de "
+            "l'ADEME, le périmètre géographique, la période de validité, la version du "
+            "jeu de données et son URL. Un facteur d'émission sans sa source ne vaut "
             "rien, et il se propagera.\n\n"
             "Ce facteur couvre la **combustion et l'amont du carburant**, pas la "
-            "fabrication du vehicule ni son entretien. L'E85 affiche un facteur bas "
+            "fabrication du véhicule ni son entretien. L'E85 affiche un facteur bas "
             "parce que le carbone de la biomasse n'y est pas compte : c'est la "
-            "convention de la Base Carbone, pas une neutralite reelle. Dis-le si on te "
+            "convention de la Base Carbone, pas une neutralite réelle. Dis-le si on te "
             "demande de comparer les carburants sur l'environnement.\n\n"
-            "Si aucun facteur n'est charge, l'outil refuse. **N'estime pas a la place.**"
+            "Si aucun facteur n'est charge, l'outil refuse. **N'estime pas à la place.**"
         ),
         annotations=LECTURE_SEULE,
     )
@@ -310,7 +310,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         name="comparer_carburants",
         title="Comparer les six carburants",
         description=(
-            "Les six carburants cote a cote : prix local quand un lieu est donne, et "
+            "Les six carburants côté à côté : prix local quand un lieu est donne, et "
             "CO2 d'un plein.\n\n"
             "**Choisis cet outil** pour « quel carburant est le plus economique ? », "
             "« essence ou diesel ? », « et le GPL, ca vaut le coup ? ».\n\n"
@@ -318,12 +318,12 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
             "ajoute le prix le plus bas de chaque carburant parmi les **cent stations "
             "les plus proches**, dans un rayon de 10 km — et un "
             "carburant peut manquer. Mesure sur les 9 825 stations actives : le gazole "
-            "a un prix dans 97 % d'entre elles, le SP98 et l'E10 dans 78 %, l'E85 dans "
+            "à un prix dans 97 % d'entre elles, le SP98 et l'E10 dans 78 %, l'E85 dans "
             "40 %, le SP95 dans 29 % et le GPL dans 15 %. Un carburant absent de la "
-            "reponse n'est pas gratuit, il est introuvable sur place.\n\n"
+            "réponse n'est pas gratuit, il est introuvable sur place.\n\n"
             "**Ce que cette comparaison ne dit pas**, et qu'il faut relayer : un litre "
-            "d'E85 ne fait pas la meme distance qu'un litre de gazole, donc comparer "
-            "les prix au litre ne compare pas les couts d'usage. Le champ "
+            "d'E85 ne fait pas la même distance qu'un litre de gazole, donc comparer "
+            "les prix au litre ne compare pas les coûts d'usage. Le champ "
             "`avertissement` le dit ; ne le resume pas en « l'E85 est le moins cher »."
         ),
         annotations=LECTURE_SEULE,
@@ -349,12 +349,12 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                     rayon_km=10,
                     # Les cent stations les plus proches, et pas les moins cheres :
                     # sans filtre de carburant, « le moins cher » ne veut rien dire
-                    # a l'echelle d'une station qui en vend six.
+                    # à l'echelle d'une station qui en vend six.
                     tri="distance",
-                    # Cent, parce que l'API refuse au-dela -- elle repondait
+                    # Cent, parce que l'API refuse au-delà -- elle repondait
                     # « limite : Input should be less than or equal to 100 » et
                     # l'outil echouait entierement. Trouve par l'essai de bout en
-                    # bout contre la production, des sa premiere execution.
+                    # bout contre la production, des sa première execution.
                     limite=100,
                 )
                 for station in autour.get("stations", []):

@@ -1,8 +1,8 @@
 """Construction de l'application FastAPI.
 
-L'OpenAPI est un livrable a part entiere : le client TypeScript du front en est
+L'OpenAPI est un livrable à part entière : le client TypeScript du front en est
 genere, et le serveur MCP consomme ce contrat. La CI echoue si le client genere n'est
-plus a jour.
+plus à jour.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from carburant_api.version import DESCRIPTION, PREFIXE, TITRE, VERSION
 
 DELAI_AMONT = httpx.Timeout(connect=10.0, read=15.0, write=10.0, pool=10.0)
 """Timeouts vers les services amont. Courts : une page qui attend 30 secondes un
-geocodeur en panne est pire qu'une page qui dit franchement qu'il ne repond pas."""
+géocodeur en panne est pire qu'une page qui dit franchement qu'il ne répond pas."""
 
 
 def origines_autorisees() -> list[str]:
@@ -38,15 +38,15 @@ def origines_autorisees() -> list[str]:
 
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI) -> AsyncIterator[None]:
-    """Ouvre le pool de connexions au demarrage, le ferme a l'arret.
+    """Ouvre le pool de connexions au demarrage, le ferme à l'arret.
 
     L'ouverture ne bloque pas le demarrage : si la base n'est pas encore prete,
-    l'application demarre quand meme et `/v1/sante` renvoie 503 -- ce qui est la bonne
-    reponse, et permet a la sonde de le voir.
+    l'application demarre quand même et `/v1/sante` renvoie 503 -- ce qui est la bonne
+    réponse, et permet à la sonde de le voir.
     """
     app.state.pool = creer_pool()
-    # Un seul client HTTP pour tout le processus : etablir une connexion TLS a chaque
-    # geocodage couterait plus cher que le geocodage lui-meme.
+    # Un seul client HTTP pour tout le processus : etablir une connexion TLS à chaque
+    # géocodage couterait plus cher que le géocodage lui-même.
     app.state.client_http = httpx.AsyncClient(
         timeout=DELAI_AMONT,
         follow_redirects=True,
@@ -64,11 +64,11 @@ def _documenter_la_limite(app: FastAPI) -> Callable[[], dict[str, Any]]:
     """Declare le 429 sur toutes les routes **sauf celles que le limiteur exempte**.
 
     Le middleware est transparent pour FastAPI : rien dans les declarations de routes
-    ne dit qu'une requete peut etre refusee pour exces de debit. Un client genere
+    ne dit qu'une requête peut être refusee pour exces de débit. Un client genere
     depuis cet OpenAPI -- le front, le serveur MCP -- n'aurait donc aucune raison de
     prevoir ce cas. On l'injecte apres coup.
 
-    La liste des exemptions est lue dans `MiddlewareLimite.EXEMPTS`, pas recopiee :
+    La liste des exemptions est lue dans `MiddlewareLimite.EXEMPTS`, pas recopiée :
     le comportement et sa documentation ne peuvent pas diverger.
     """
     base = app.openapi
@@ -88,7 +88,7 @@ def _documenter_la_limite(app: FastAPI) -> Callable[[], dict[str, Any]]:
                     {
                         "description": (
                             f"Trop de requetes : la limite est de {limite_configuree()} "
-                            "par minute et par adresse. La reponse porte un en-tete "
+                            "par minute et par adresse. La réponse porte un en-tête "
                             "`Retry-After` en secondes."
                         )
                     },
@@ -111,9 +111,9 @@ def creer_app() -> FastAPI:
         redoc_url=None,
     )
     # L'ordre compte : Starlette enveloppe les middlewares dans l'ordre inverse de
-    # leur ajout, donc le dernier ajoute est le plus exterieur. CORS doit etre
-    # au-dessus de la limitation de debit, sinon un 429 arriverait sans ses en-tetes
-    # CORS et le navigateur l'afficherait comme une erreur reseau au lieu du message.
+    # leur ajout, donc le dernier ajoute est le plus exterieur. CORS doit être
+    # au-dessus de la limitation de débit, sinon un 429 arriverait sans ses en-têtes
+    # CORS et le navigateur l'afficherait comme une erreur réseau au lieu du message.
     app.add_middleware(MiddlewareLimite)
     app.add_middleware(
         CORSMiddleware,

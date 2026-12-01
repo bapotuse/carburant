@@ -113,7 +113,7 @@ class CarburantAmbigu(ValueError):
         lisibles = ", ".join(f"« {LIBELLES[code]} » ({code})" for code in candidats)
         super().__init__(
             f"« {terme} » peut designer plusieurs carburants : {lisibles}. "
-            "Precise lequel plutot que de laisser deviner : un prix faux ne se voit pas."
+            "Precise lequel plutôt que de laisser deviner : un prix faux ne se voit pas."
         )
 
 

@@ -1,7 +1,7 @@
-"""`/v1/tendances` et `/v1/empreinte` : les series et l'empreinte carbone.
+"""`/v1/tendances` et `/v1/empreinte` : les séries et l'empreinte carbone.
 
-Les deux lisent des tables calculees par l'ETL plutot que de recalculer a la volee.
-Une moyenne ne doit pas dependre de qui la demande ni de quand.
+Les deux lisent des tables calculées par l'ETL plutôt que de recalculer à la volée.
+Une moyenne ne doit pas dépendre de qui la demande ni de quand.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ LITRES_MAX: Final = 500.0
 
 
 def _duree_cache_tendances() -> int:
-    """Une heure : les agregats ne bougent qu'une fois par jour."""
+    """Une heure : les agrégats ne bougent qu'une fois par jour."""
     return int(os.environ.get("API_CACHE_TENDANCES_SECONDES", "3600"))
 
 
@@ -61,19 +61,19 @@ def _verifier_carburant(carburant: str) -> None:
 
 @routeur.get(
     "/tendances",
-    summary="Evolution du prix d'un carburant",
+    summary="Évolution du prix d'un carburant",
     description=(
-        "Serie journaliere du prix d'un carburant, en France, dans un departement ou "
+        "Série journalière du prix d'un carburant, en France, dans un département ou "
         "sur un reseau.\n\n"
         "**Ces moyennes portent sur les prix en vigueur chaque jour, pas sur les seuls "
-        "prix modifies ce jour-la.** La distinction n'est pas un detail : le flux ne "
-        "publie que les changements, et moyenner les changements reviendrait a ne "
+        "prix modifiés ce jour-la.** La distinction n'est pas un détail : le flux ne "
+        "publie que les changements, et moyenner les changements reviendrait à ne "
         "compter que les stations qui bougent souvent leurs prix.\n\n"
-        "Sont ecartes du calcul les prix atypiques, les prix perimes et les carburants "
-        "en rupture. Le champ `exclus` compte les prix atypiques ecartes : un agregat "
+        "Sont écartés du calcul les prix atypiques, les prix périmés et les carburants "
+        "en rupture. Le champ `exclus` compte les prix atypiques écartés : un agrégat "
         "doit dire sur quoi il ne porte pas.\n\n"
-        "Les premiers jours d'une periode amorcee reposent sur un historique encore "
-        "incomplet : leur champ `stations` est nettement plus bas, c'est a cela qu'on "
+        "Les premiers jours d'une période amorcée reposent sur un historique encore "
+        "incomplet : leur champ `stations` est nettement plus bas, c'est à cela qu'on "
         "les reconnait."
     ),
     response_model=ReponseTendance,
@@ -87,7 +87,7 @@ async def tendances(
     departement: Annotated[
         str | None,
         Query(
-            description="Code departement (`13`, `2A`). Absent : la France entiere.",
+            description="Code département (`13`, `2A`). Absent : la France entière.",
             examples=["13"],
         ),
     ] = None,
@@ -99,10 +99,10 @@ async def tendances(
         ),
     ] = None,
     jours: Annotated[
-        int, Query(ge=1, le=JOURS_MAX, description="Profondeur de la serie.", examples=[90])
+        int, Query(ge=1, le=JOURS_MAX, description="Profondeur de la série.", examples=[90])
     ] = 90,
 ) -> ReponseTendance:
-    """La serie journaliere demandee."""
+    """La série journalière demandée."""
     _verifier_carburant(carburant)
     if departement is not None and reseau is not None:
         raise ProblemeAPI(
@@ -176,19 +176,19 @@ def _en_facteur(ligne: dict[str, object]) -> FacteurEmission:
     "/empreinte",
     summary="Empreinte carbone d'un plein",
     description=(
-        "Multiplie un volume par le facteur d'emission du carburant, tel que publie "
+        "Multiplie un volume par le facteur d'émission du carburant, tel que publié "
         "par la Base Carbone de l'ADEME.\n\n"
-        "**Le facteur est rendu avec sa provenance complete** : libelle exact de "
-        "l'ADEME, perimetre, periode de validite, version du jeu et URL. Un chiffre "
+        "**Le facteur est rendu avec sa provenance complète** : libellé exact de "
+        "l'ADEME, périmètre, période de validité, version du jeu et URL. Un chiffre "
         "d'empreinte carbone sans sa source ne vaut rien."
     ),
     response_model=ReponseEmpreinte,
     responses={
-        422: {"description": "Carburant inconnu, ou volume hors bornes."},
+        422: {"description": "Carburant inconnu, ou volume hors bornés."},
         503: {
             "description": (
-                "Aucun facteur d'emission n'est charge pour ce carburant. On refuse "
-                "plutot que d'inventer un chiffre d'empreinte carbone."
+                "Aucun facteur d'émission n'est charge pour ce carburant. On refuse "
+                "plutôt que d'inventer un chiffre d'empreinte carbone."
             )
         },
     },
@@ -229,19 +229,19 @@ async def empreinte(
 
 @routeur.get(
     "/empreinte/comparaison",
-    summary="Empreinte comparee des six carburants",
+    summary="Empreinte comparée des six carburants",
     description=(
-        "Le meme volume, dans les six carburants, pour voir ce que change le choix du "
-        "carburant. Attention : comparer litre pour litre n'est pas comparer kilometre "
-        "pour kilometre -- un vehicule ne consomme pas le meme volume d'E85 que de "
+        "Le même volume, dans les six carburants, pour voir ce que change le choix du "
+        "carburant. Attention : comparer litre pour litre n'est pas comparer kilomètre "
+        "pour kilomètre -- un véhicule ne consomme pas le même volume d'E85 que de "
         "gazole. Le champ `avertissement` le rappelle."
     ),
     response_model=ReponseComparaison,
     responses={
-        422: {"description": "Volume hors bornes."},
+        422: {"description": "Volume hors bornés."},
         503: {
             "description": (
-                "Aucun facteur d'emission n'est charge. On refuse plutot que "
+                "Aucun facteur d'émission n'est charge. On refuse plutôt que "
                 "d'inventer un chiffre d'empreinte carbone."
             )
         },
@@ -254,7 +254,7 @@ async def comparaison(
         float, Query(gt=0, le=LITRES_MAX, description="Volume compare.", examples=[40.0])
     ] = 40.0,
 ) -> ReponseComparaison:
-    """Les six carburants, au meme volume."""
+    """Les six carburants, au même volume."""
     lignes = await facteurs_emission(requete.app.state.pool)
     if not lignes:
         raise ProblemeAPI(
@@ -276,8 +276,8 @@ async def comparaison(
         empreintes=sorted(empreintes, key=lambda e: e.co2_kg),
         source=_en_facteur(lignes[0]).version_base,
         # Pas de chiffre ici tant qu'il n'est pas source : la surconsommation de
-        # l'E85 est reelle et connue, mais l'annoncer en pourcentage demanderait une
-        # reference. Voir docs/a-verifier.md.
+        # l'E85 est réelle et connue, mais l'annoncer en pourcentage demanderait une
+        # référence. Voir docs/a-verifier.md.
         avertissement=(
             "Comparaison à volume égal, pas à distance égale : pour parcourir la même "
             "distance, un véhicule ne consomme pas le même volume d'E85 que d'essence."
@@ -289,18 +289,18 @@ async def comparaison(
 
 @routeur.get(
     "/departements",
-    summary="Departements couverts",
+    summary="Départements couverts",
     description=(
-        "Les departements sur lesquels une serie peut porter, avec le nombre de "
+        "Les départements sur lesquels une série peut porter, avec le nombre de "
         "stations actives de chacun.\n\n"
-        "**La liste est lue dans les stations, pas recopiee.** Une table de reference "
-        "ecrite a la main divergerait du jour ou le flux changerait, et proposerait un "
-        "decoupage sans donnee derriere -- ou en cacherait un."
+        "**La liste est lue dans les stations, pas recopiée.** Une table de référence "
+        "écrite à la main divergerait du jour où le flux changerait, et proposerait un "
+        "découpage sans donnée derrière -- ou en cacherait un."
     ),
     response_model=ReponseDepartements,
 )
 async def departements(requete: Request, reponse: Response) -> ReponseDepartements:
-    """Les departements ayant au moins une station active."""
+    """Les départements ayant au moins une station active."""
     lignes = await lire_departements(requete.app.state.pool)
     corps = ReponseDepartements(
         departements=[
@@ -312,7 +312,7 @@ async def departements(requete: Request, reponse: Response) -> ReponseDepartemen
             for ligne in lignes
         ]
     )
-    # Les departements ne bougent pas d'une collecte a l'autre : un jour de cache.
+    # Les départements ne bougent pas d'une collecte à l'autre : un jour de cache.
     poser_entetes(reponse, corps, max_age=86_400)
     return corps
 
@@ -329,30 +329,30 @@ PAGE_BULLETIN: Final = "https://energy.ec.europa.eu/data-and-analysis/weekly-oil
     "/composition-prix",
     summary="Composition d'un litre : produit, accise, TVA",
     description=(
-        "Decompose le prix d'un litre en trois parts, pour les carburants que le "
-        "bulletin petrolier hebdomadaire de la Commission europeenne publie.\n\n"
+        "Décompose le prix d'un litre en trois parts, pour les carburants que le "
+        "bulletin pétrolier hebdomadaire de la Commission européenne publie.\n\n"
         "**La TVA porte sur le prix accise comprise** : elle vaut le prix TTC "
         "multiplie par t / (1 + t), et non le prix hors taxes multiplie par t. "
-        "L'erreur represente huit centimes sur un gazole a 1,75 EUR.\n\n"
-        "**La part « produit » est obtenue par difference**, pour que les trois parts "
+        "L'erreur représente huit centimes sur un gazole à 1,75 EUR.\n\n"
+        "**La part « produit » est obtenue par différence**, pour que les trois parts "
         "retombent exactement sur le prix affiche. `ecart_centimes` mesure la "
-        "distance avec le prix hors taxes publie : au-dela d'un centime, la "
-        "decomposition ne tient plus et l'ETL refuse de charger.\n\n"
-        "Les prix sont des **moyennes nationales hebdomadaires** relevees par la "
+        "distance avec le prix hors taxes publie : au-delà d'un centime, la "
+        "décomposition ne tient plus et l'ETL refuse de charger.\n\n"
+        "Les prix sont des **moyennes nationales hebdomadaires** relevées par la "
         "Commission, pas les prix de nos stations."
     ),
     response_model=ReponseComposition,
     responses={
         503: {
             "description": (
-                "Aucune composition chargee. La commande `etl fiscalite` n'a pas "
-                "encore tourne. On refuse plutot que d'inventer une fiscalite."
+                "Aucune composition chargée. La commande `etl fiscalite` n'a pas "
+                "encore tourne. On refuse plutôt que d'inventer une fiscalité."
             )
         }
     },
 )
 async def composition_prix(requete: Request, reponse: Response) -> ReponseComposition:
-    """La derniere composition connue de chaque carburant couvert."""
+    """La dernière composition connue de chaque carburant couvert."""
     lignes = await lire_composition(requete.app.state.pool)
     if not lignes:
         raise ProblemeAPI(

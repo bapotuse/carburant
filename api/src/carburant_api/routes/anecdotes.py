@@ -48,19 +48,19 @@ def _duree_cache() -> int:
     "/anecdotes/du-jour",
     summary="Les chiffres du jour",
     description=(
-        "Quatre anecdotes calculees depuis la base, pour un carburant :\n\n"
-        "1. **ecart_du_jour** — l'ecart entre la station la moins chere et la plus "
-        "chere de France aujourd'hui, les deux stations nommees ;\n"
-        "2. **departement_moins_cher** — sur les sept derniers jours calcules ;\n"
-        "3. **surcout_autoroute** — ce que coute en plus un plein de 50 L sur "
+        "Quatre anecdotes calculées depuis la base, pour un carburant :\n\n"
+        "1. **ecart_du_jour** — l'écart entre la station la moins chère et la plus "
+        "chère de France aujourd'hui, les deux stations nommées ;\n"
+        "2. **departement_moins_cher** — sur les sept derniers jours calculés ;\n"
+        "3. **surcout_autoroute** — ce que coûte en plus un plein de 50 L sur "
         "autoroute ;\n"
         "4. **jour_semaine_moins_cher** — le jour de la semaine historiquement le "
-        "moins cher, **tendance de fond retiree** : le prix est passe de 1,07 EUR a "
+        "moins cher, **tendance de fond retirée** : le prix est passé de 1,07 EUR à "
         "1,86 EUR en seize ans, et moyenner les prix par jour de la semaine "
         "mesurerait cette hausse, pas l'effet du jour.\n\n"
-        "**Chaque anecdote a un seuil minimal de donnees.** Sous son seuil, elle n'est "
-        "pas approximee : elle apparait dans `indisponibles` avec sa raison et la "
-        "mesure obtenue. Sur une base fraichement amorcee, les anecdotes historiques "
+        "**Chaque anecdote a un seuil minimal de données.** Sous son seuil, elle n'est "
+        "pas approximée : elle apparaît dans `indisponibles` avec sa raison et la "
+        "mesure obtenue. Sur une base fraîchement amorcée, les anecdotes historiques "
         "sont donc absentes, et elles le disent."
     ),
     response_model=ReponseAnecdotes,
@@ -84,8 +84,8 @@ async def anecdotes_du_jour(
         )
 
     pool = requete.app.state.pool
-    # Les quatre requetes lisent des tables differentes : rien ne justifie de les
-    # enchainer. Le pool les sert en parallele.
+    # Les quatre requêtes lisent des tables différentes : rien ne justifie de les
+    # enchaîner. Le pool les sert en parallèle.
     ecart, departement, autoroute, jour = await asyncio.gather(
         ecart_du_jour(pool, carburant),
         departement_moins_cher(pool, carburant),

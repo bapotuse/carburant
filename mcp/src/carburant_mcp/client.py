@@ -28,7 +28,7 @@ une instance locale pendant le développement.
 """
 
 DELAI: Final = httpx.Timeout(connect=10.0, read=20.0, write=10.0, pool=10.0)
-"""Court à dessein. Un assistant qui attend trente secondes a déjà perdu la
+"""Court à dessein. Un assistant qui attend trente secondes à déjà perdu la
 conversation ; mieux vaut dire franchement que le service ne répond pas."""
 
 VERSION_CLIENT: Final = "prix-carburant-mcp"
@@ -50,11 +50,11 @@ def base_api() -> str:
 def base_site() -> str:
     """L'adresse publique du site, pour pouvoir renvoyer vers une fiche.
 
-    Le site et l'API partagent le domaine derriere Caddy : l'adresse du site est
-    celle de l'API sans son suffixe de version. On la derive plutot que de la
-    configurer separement -- deux variables a tenir pour la meme machine finissent
+    Le site et l'API partagent le domaine derrière Caddy : l'adresse du site est
+    celle de l'API sans son suffixe de version. On la derive plutôt que de la
+    configurer séparément -- deux variables à tenir pour la même machine finissent
     toujours par diverger -- tout en laissant `CARBURANT_SITE_BASE` la surcharger
-    pour un deploiement ou les deux seraient separes.
+    pour un déploiement ou les deux seraient séparés.
     """
     surcharge = os.environ.get("CARBURANT_SITE_BASE")
     if surcharge:
@@ -158,7 +158,7 @@ class ClientCarburant:
         try:
             corps = reponse.json()
         except ValueError:
-            raise ErreurAPI("L'API a repondu autre chose que du JSON.") from None
+            raise ErreurAPI("L'API a répondu autre chose que du JSON.") from None
         if not isinstance(corps, dict):
-            raise ErreurAPI("L'API a repondu un JSON inattendu.")
+            raise ErreurAPI("L'API a répondu un JSON inattendu.")
         return corps

@@ -1,4 +1,4 @@
-"""Version et metadonnees exposees par l'OpenAPI."""
+"""Version et métadonnées exposées par l'OpenAPI."""
 
 from __future__ import annotations
 
@@ -9,14 +9,14 @@ PREFIXE: Final = "/v1"
 
 TITRE: Final = "API Carburant"
 DESCRIPTION: Final = """\
-Prix des carburants en France, collectes toutes les 15 minutes depuis le flux ouvert
-de la DGCCRF, nettoyes et historises.
+Prix des carburants en France, collectés toutes les 15 minutes depuis le flux ouvert
+de la DGCCRF, nettoyés et historisés.
 
-**Toutes les unites sont dans les noms de champs** : `prix_eur_l`, `distance_km`,
-`co2_kg`. Un prix est toujours accompagne de sa date de mise a jour et de sa classe de
-fraicheur : la source publie la date du dernier *changement* de prix, pas celle du
-dernier controle.
+**Toutes les unités sont dans les noms de champs** : `prix_eur_l`, `distance_km`,
+`co2_kg`. Un prix est toujours accompagné de sa date de mise à jour et de sa classe de
+fraîcheur : la source publie la date du dernier *changement* de prix, pas celle du
+dernier contrôle.
 
-Sources et licences : prix DGCCRF (Licence Ouverte 2.0), facteurs d'emission Base
-Carbone ADEME (Licence Ouverte), geocodage Geoplateforme IGN.
+Sources et licences : prix DGCCRF (Licence Ouverte 2.0), facteurs d'émission Base
+Carbone ADEME (Licence Ouverte), géocodage Géoplateforme IGN.
 """

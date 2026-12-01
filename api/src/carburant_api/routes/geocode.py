@@ -1,24 +1,24 @@
-"""`/v1/geocode` : proxy du geocodage de la Geoplateforme IGN.
+"""`/v1/geocode` : proxy du géocodage de la Geoplateforme IGN.
 
 Pourquoi un proxy alors que l'IGN autorise les appels directs depuis le navigateur
-(`access-control-allow-origin: *`) : le quota est **partage**. Les en-tetes renvoyes
-annoncent `ratelimit-limit: 50`. Un pic de trafic sur le site epuiserait le quota pour
-tout le monde. Le cache de 24 heures et la limitation de debit sortante evitent cela,
-et permettent au passage de restreindre la recherche a la France.
+(`access-control-allow-origin: *`) : le quota est **partage**. Les en-têtes renvoyés
+annoncent `ratelimit-limit: 50`. Un pic de trafic sur le site épuiserait le quota pour
+tout le monde. Le cache de 24 heures et la limitation de débit sortante évitent cela,
+et permettent au passage de restreindre la recherche à la France.
 
-**La regle d'ambiguite est le coeur de cet endpoint.** Elle vient de quatre requetes
-reelles (docs/reconnaissance.md section 4) :
+**La règle d'ambiguïté est le cœur de cet endpoint.** Elle vient de quatre requêtes
+réelles (docs/reconnaissance.md section 4) :
 
-| Requete | Score 1 | Ecart 1→2 | Decision |
+| Requête | Score 1 | Écart 1→2 | Décision |
 |---|---|---|---|
-| « 40 avenue du Prado, 13006 Marseille » | 0,972 | 0,517 | reponse directe |
-| « 13008 » | 0,865 | 0,157 | reponse directe |
-| « le Prado, Marseille » | 0,608 | 0,013 | demander de preciser |
-| « Prado Marseille » | 0,708 | 0,009 | demander de preciser |
+| « 40 avenue du Prado, 13006 Marseille » | 0,972 | 0,517 | réponse directe |
+| « 13008 » | 0,865 | 0,157 | réponse directe |
+| « le Prado, Marseille » | 0,608 | 0,013 | demander de préciser |
+| « Prado Marseille » | 0,708 | 0,009 | demander de préciser |
 
-L'avenue du Prado existe dans deux arrondissements, a 1,2 km l'une de l'autre, avec
-des scores qui different de 0,009 : il n'y a objectivement rien a deviner. Dans ce
-cas on renvoie les candidats plutot que d'en choisir un au hasard.
+L'avenue du Prado existe dans deux arrondissements, à 1,2 km l'une de l'autre, avec
+des scores qui différent de 0,009 : il n'y a objectivement rien à deviner. Dans ce
+cas on renvoie les candidats plutôt que d'en choisir un au hasard.
 """
 
 from __future__ import annotations
@@ -41,21 +41,21 @@ routeur = APIRouter(tags=["geocodage"])
 URL_GEOPLATEFORME: Final = "https://data.geopf.fr/geocodage/search"
 
 SEUIL_SCORE: Final = 0.80
-"""En dessous, meme le meilleur candidat n'est pas sur."""
+"""En dessous, même le meilleur candidat n'est pas sur."""
 
 ECART_MINIMAL: Final = 0.05
-"""Deux candidats plus proches que cela ne se departagent pas."""
+"""Deux candidats plus proches que cela ne se départagent pas."""
 
 TYPES_UTILES: Final = ("housenumber", "street", "municipality", "locality")
-"""Les tunnels et voies de liaison polluent les resultats : on garde ces quatre types
-et on depriorise les `locality` dont le libelle commence par « Tunnel »."""
+"""Les tunnels et voies de liaison polluent les résultats : on garde ces quatre types
+et on dépriorise les `locality` dont le libellé commence par « Tunnel »."""
 
 LIMITE_SORTANTE: Final = 5.0
-"""Requetes par seconde vers l'IGN. Tres en dessous du quota annonce : on partage."""
+"""Requêtes par seconde vers l'IGN. Très en dessous du quota annonce : on partage."""
 
 
 class Candidat(BaseModel):
-    """Un lieu propose par le geocodeur."""
+    """Un lieu propose par le géocodeur."""
 
     libelle: str = Field(examples=["40 Avenue du prado 13006 Marseille"])
     score: float = Field(ge=0, le=1, examples=[0.972])
@@ -70,35 +70,35 @@ class Candidat(BaseModel):
 
 
 class ReponseGeocode(BaseModel):
-    """Resultat d'un geocodage, avec son verdict d'ambiguite."""
+    """Résultat d'un géocodage, avec son verdict d'ambiguïté."""
 
     requete: str = Field(description="Le texte demande.", examples=["le Prado, Marseille"])
     ambigu: bool = Field(
         description=(
             "Vrai quand le meilleur score est sous 0,80, ou quand les deux premiers "
-            "candidats sont separes de moins de 0,05. Dans ce cas il faut **demander "
-            "de preciser** plutot que de choisir : « le Prado » peut designer deux "
+            "candidats sont séparés de moins de 0,05. Dans ce cas il faut **demander "
+            "de préciser** plutôt que de choisir : « le Prado » peut désigner deux "
             "avenues distantes de 1,2 km."
         ),
         examples=[True],
     )
     raison: str | None = Field(
         default=None,
-        description="Pourquoi la requete est jugee ambigue, en clair.",
-        examples=["les deux premiers candidats sont separes de 0,013 point"],
+        description="Pourquoi la requête est jugée ambiguë, en clair.",
+        examples=["les deux premiers candidats sont séparés de 0,013 point"],
     )
     candidats: list[Candidat] = Field(
-        description="Classes par score decroissant, le meilleur d'abord."
+        description="Classes par score décroissant, le meilleur d'abord."
     )
 
 
 @dataclass(slots=True)
 class _Cache:
-    """Cache en memoire, avec expiration. Suffisant pour un seul processus.
+    """Cache en mémoire, avec expiration. Suffisant pour un seul processus.
 
-    Un cache partage (Redis) serait necessaire si l'API tournait en plusieurs
-    exemplaires. Ce n'est pas le cas sur un VPS a un seul conteneur, et ajouter un
-    service pour cela serait une dependance de plus a justifier.
+    Un cache partage (Redis) serait nécessaire si l'API tournait en plusieurs
+    exemplaires. Ce n'est pas le cas sur un VPS à un seul conteneur, et ajouter un
+    service pour cela serait une dépendance de plus à justifier.
     """
 
     duree: float
@@ -117,8 +117,8 @@ class _Cache:
 
     def ecrire(self, cle: str, valeur: ReponseGeocode) -> None:
         if len(self.entrees) >= self.taille_max:
-            # Purge simple : on vide les entrees expirees, et a defaut la plus
-            # ancienne. Pas de LRU exact -- le gain ne vaut pas la complexite.
+            # Purge simple : on vide les entrées expirées, et à défaut la plus
+            # ancienne. Pas de LRU exact -- le gain ne vaut pas la complexité.
             maintenant = time.monotonic()
             expirees = [c for c, (fin, _) in self.entrees.items() if fin < maintenant]
             for c in expirees:
@@ -138,7 +138,7 @@ _dernier_appel = 0.0
 
 
 def cache() -> _Cache:
-    """Le cache du processus, cree a la premiere utilisation."""
+    """Le cache du processus, créé à la première utilisation."""
     global _cache
     if _cache is None:
         _cache = _Cache(duree=float(_duree_cache()))
@@ -157,16 +157,16 @@ async def _attendre_son_tour() -> None:
 
 
 def _rang(candidat: dict[str, Any]) -> tuple[int, float]:
-    """Cle de tri : les tunnels en dernier, puis le score decroissant."""
+    """Clé de tri : les tunnels en dernier, puis le score décroissant."""
     libelle = str(candidat.get("libelle", ""))
     penalite = 1 if libelle.lower().startswith(("tunnel", "voie de liaison")) else 0
     return (penalite, -float(candidat.get("score", 0.0)))
 
 
 def analyser(requete: str, bruts: list[dict[str, Any]]) -> ReponseGeocode:
-    """Transforme la reponse de l'IGN en candidats, et tranche l'ambiguite.
+    """Transforme la réponse de l'IGN en candidats, et tranche l'ambiguïté.
 
-    Fonction pure : c'est elle qui porte la regle, et elle se teste sans reseau.
+    Fonction pure : c'est elle qui porte la règle, et elle se teste sans réseau.
     """
     candidats: list[Candidat] = []
     for trait in bruts:
@@ -207,9 +207,9 @@ def analyser(requete: str, bruts: list[dict[str, Any]]) -> ReponseGeocode:
         )
 
     if len(candidats) > 1:
-        # Arrondi a trois decimales, comme les scores eux-memes : sans cela,
+        # Arrondi à trois décimales, comme les scores eux-mêmes : sans cela,
         # `0,95 - 0,90` vaut 0,04999999999999993 en flottant et bascule du mauvais
-        # cote de la borne. On compare ce qu'on affiche.
+        # côté de la borné. On compare ce qu'on affiche.
         ecart = round(meilleur - candidats[1].score, 3)
         if ecart < ECART_MINIMAL:
             return ReponseGeocode(
@@ -227,20 +227,20 @@ def analyser(requete: str, bruts: list[dict[str, Any]]) -> ReponseGeocode:
 
 @routeur.get(
     "/geocode",
-    summary="Geocoder une adresse ou un lieu",
+    summary="Géocoder une adresse ou un lieu",
     description=(
-        "Transforme un texte libre en coordonnees, via la Geoplateforme IGN, "
-        "en se limitant a la France.\n\n"
-        "**Le champ `ambigu` est le plus important de la reponse.** Quand il vaut "
+        "Transforme un texte libre en coordonnées, via la Geoplateforme IGN, "
+        "en se limitant à la France.\n\n"
+        "**Le champ `ambigu` est le plus important de la réponse.** Quand il vaut "
         "`true`, il ne faut pas choisir le premier candidat : il faut demander de "
-        "preciser. « le Prado » a Marseille designe deux avenues distantes de 1,2 km "
-        "dont les scores different de 0,009 point.\n\n"
-        "Les resultats sont mis en cache 24 heures."
+        "préciser. « le Prado » à Marseille désigne deux avenues distantes de 1,2 km "
+        "dont les scores différent de 0,009 point.\n\n"
+        "Les résultats sont mis en cache 24 heures."
     ),
     response_model=ReponseGeocode,
     responses={
         status.HTTP_502_BAD_GATEWAY: {
-            "description": "Le geocodeur de l'IGN n'a pas repondu (problem+json)."
+            "description": "Le géocodeur de l'IGN n'a pas répondu (problem+json)."
         }
     },
 )

@@ -1,6 +1,6 @@
-"""`/v1/meta` : l'etat des donnees servies.
+"""`/v1/meta` : l'état des données servies.
 
-Ce que le site affiche en bas de page (« derniere collecte il y a 7 minutes ») et ce
+Ce que le site affiche en bas de page (« dernière collecte il y a 7 minutes ») et ce
 qu'un recruteur regarde en premier pour savoir si le projet tourne vraiment.
 """
 
@@ -22,7 +22,7 @@ routeur = APIRouter(tags=["service"])
 
 
 class Source(BaseModel):
-    """Une source de donnees, avec sa licence et son attribution."""
+    """Une source de données, avec sa licence et son attribution."""
 
     nom: str
     url: str
@@ -43,8 +43,8 @@ SOURCES = [
         licence="Licence Ouverte 2.0 (Etalab)",
         attribution="IGN",
     ),
-    # L'attribution d'OpenStreetMap est **obligatoire** sous licence ODbL, partout ou
-    # une enseigne est affichee. Elle est donc declaree ici, et le pied de page du
+    # L'attribution d'OpenStreetMap est **obligatoire** sous licence ODbL, partout où
+    # une enseigne est affichée. Elle est donc déclarée ici, et le pied de page du
     # site la reprend.
     Source(
         nom="Enseignes des stations",
@@ -62,37 +62,37 @@ SOURCES = [
 
 
 class ReponseMeta(BaseModel):
-    """Etat des donnees et des sources."""
+    """État des données et des sources."""
 
     derniere_collecte: dt.datetime | None = Field(
         default=None,
-        description="Instant de la derniere collecte reussie, en UTC.",
+        description="Instant de la dernière collecte réussie, en UTC.",
         examples=["2026-11-24T19:45:00Z"],
     )
     age_derniere_collecte_minutes: Annotated[int, Field(ge=0)] | None = Field(
-        default=None, description="Age de cette collecte, en minutes.", examples=[7]
+        default=None, description="Âge de cette collecte, en minutes.", examples=[7]
     )
     stations_actives: int = Field(
-        description="Stations vues lors des dernieres collectes.", examples=[9825]
+        description="Stations vues lors des dernières collectes.", examples=[9825]
     )
     prix_connus_environ: int = Field(
         description=(
-            "**Estimation** du nombre de changements de prix historises, lue dans les "
+            "**Estimation** du nombre de changements de prix historisés, lue dans les "
             "statistiques de PostgreSQL. Le grain est le changement, pas la collecte : "
             "une station qui ne bouge pas son prix n'ajoute rien.\n\n"
             "Pourquoi une estimation : les compter vraiment demande de parcourir "
             "64 millions de lignes sur 242 partitions, soit une trentaine de secondes. "
-            "Le chiffre sert a dire « environ 64 millions » en bas de page, pas a "
-            "etre additionne. A afficher avec « environ »."
+            "Le chiffre sert à dire « environ 64 millions » en bas de page, pas à "
+            "être additionne. A afficher avec « environ »."
         ),
         examples=[64062124],
     )
     carburants: list[str] = Field(
-        description="Les carburants publies par la source.",
+        description="Les carburants publiés par la source.",
         examples=[["gazole", "sp95", "e10", "sp98", "e85", "gplc"]],
     )
     couverture: str = Field(
-        description="Ce que les donnees couvrent, et ce qu'elles ne couvrent pas."
+        description="Ce que les données couvrent, et ce qu'elles ne couvrent pas."
     )
     sources: list[Source]
     version: str = Field(examples=[VERSION])
@@ -108,16 +108,16 @@ COUVERTURE = (
 
 @routeur.get(
     "/meta",
-    summary="Etat des donnees et des sources",
+    summary="État des données et des sources",
     description=(
-        "Derniere collecte, volumes, carburants publies, limites de couverture et "
-        "attributions. C'est ici qu'on verifie que les donnees affichees sont "
-        "fraiches, et d'ou elles viennent."
+        "Dernière collecte, volumes, carburants publiés, limites de couverture et "
+        "attributions. C'est ici qu'on vérifie que les données affichées sont "
+        "fraîches, et d'ou elles viennent."
     ),
     response_model=ReponseMeta,
 )
 async def meta(requete: Request, reponse: Response) -> ReponseMeta:
-    """Etat des donnees servies."""
+    """État des données servies."""
     etat = await lire_meta(requete.app.state.pool)
 
     age: int | None = None

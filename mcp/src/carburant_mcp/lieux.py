@@ -36,7 +36,7 @@ class LieuAmbigu(Exception):
     """Plusieurs lieux conviennent. On rend la liste au lieu de choisir.
 
     Ce n'est pas une erreur de l'utilisateur : c'est une propriété de l'adresse qu'il
-    a donnée. Le message et la liste sont faits pour être relayés.
+    à donnée. Le message et la liste sont faits pour être relayés.
     """
 
     def __init__(self, requete: str, candidats: list[dict[str, Any]], raison: str | None) -> None:
@@ -50,8 +50,8 @@ class LieuAmbigu(Exception):
         )
         super().__init__(
             f"« {requete} » peut designer plusieurs endroits : {apercu}. "
-            "Demande lequel avant de donner des prix : deux candidats peuvent etre a "
-            "un kilometre l'un de l'autre et n'avoir aucune station en commun."
+            "Demande lequel avant de donner des prix : deux candidats peuvent être à "
+            "un kilomètre l'un de l'autre et n'avoir aucune station en commun."
         )
 
 
@@ -63,7 +63,7 @@ class LieuIntrouvable(Exception):
         super().__init__(
             f"« {requete} » est introuvable. Precise la ville ou le code postal, par "
             "exemple « 40 avenue du Prado, 13006 Marseille » ou « 13008 ». Seules la "
-            "France metropolitaine et la Corse sont couvertes."
+            "France métropolitaine et la Corse sont couvertes."
         )
 
 

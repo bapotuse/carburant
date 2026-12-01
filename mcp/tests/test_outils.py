@@ -78,6 +78,23 @@ async def test_chaque_outil_dit_quand_le_choisir(api: Fabrique, ouvrir: Session)
         assert "Choisis cet outil" in description, (
             f"{outil.name} ne dit pas quand le choisir plutot qu'un autre"
         )
+        # **Et elle est ecrite en francais, avec ses accents.** Ces descriptions
+        # arrivent telles quelles dans le contexte d'un modele, qui restitue ce
+        # qu'on lui donne : « donnees collectees » sorti d'un outil francais est
+        # une faute que l'utilisateur voit, pas un detail d'encodage. Les textes
+        # du site avaient ete corriges le 29/11, ceux-ci etaient restes.
+        assert any(c in description for c in "éèêàçôûî"), (
+            f"{outil.name} : description sans aucun accent, probablement non relue"
+        )
+
+    # Les parametres aussi : leur description est lue par le meme modele.
+    for outil in outils:
+        for nom, champ in (outil.input_schema.get("properties") or {}).items():
+            texte = champ.get("description", "")
+            if len(texte) > 60:
+                assert any(c in texte for c in "éèêàçôûî"), (
+                    f"{outil.name}.{nom} : description sans aucun accent"
+                )
 
 
 async def test_les_instructions_du_serveur_portent_la_regle_de_la_date(

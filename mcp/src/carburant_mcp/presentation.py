@@ -52,17 +52,17 @@ def _itineraires(latitude: float, longitude: float) -> dict[str, str]:
 
 
 def lire_enseigne(brute: object) -> str | None:
-    """Le nom de l'enseigne, quand l'API en connait une.
+    """Le nom de l'enseigne, quand l'API en connaît une.
 
     `/v1/stations/proches` rend un **objet** -- nom, provenance, score, identifiant
     OpenStreetMap -- et non une chaine. Le lire comme une chaine faisait echouer
     l'outil en production, mais seulement pour les stations dont l'enseigne est
-    connue : en developpement la base n'en a aucune, et les bouchons des tests
+    connue : en développement la base n'en à aucune, et les bouchons des tests
     ecrivaient « TotalEnergies » tout court. Une forme devinee se met d'accord avec
     le code qui la consomme et ne prouve rien.
 
     On accepte encore une chaine : si l'API revenait en arriere, l'outil continuerait
-    de repondre plutot que de tomber.
+    de répondre plutôt que de tomber.
     """
     if brute is None:
         return None
@@ -81,7 +81,7 @@ class StationLisible(BaseModel):
     enseigne: str | None = Field(
         default=None,
         description=(
-            "Enseigne quand OpenStreetMap la connait (99,4 % des stations). Sinon la "
+            "Enseigne quand OpenStreetMap la connaît (99,4 % des stations). Sinon la "
             "station s'identifie par son adresse : le flux officiel ne publie pas de nom."
         ),
     )
@@ -89,24 +89,24 @@ class StationLisible(BaseModel):
     ville: str | None = None
     code_postal: str | None = None
     autoroute: bool = Field(
-        default=False, description="Une station d'autoroute est structurellement plus chere."
+        default=False, description="Une station d'autoroute est structurellement plus chère."
     )
 
     carburant: str = Field(description="Code du carburant.")
     carburant_libelle: str = Field(description="Son nom en francais.")
     prix_eur_l: float = Field(description="Prix au litre, en euros.")
-    prix_affiche: str = Field(description="Le meme prix au format francais.", examples=["1,879 €"])
+    prix_affiche: str = Field(description="Le même prix au format francais.", examples=["1,879 €"])
 
-    distance_km: Annotated[float, Field(ge=0)] = Field(description="Distance a vol d'oiseau.")
+    distance_km: Annotated[float, Field(ge=0)] = Field(description="Distance à vol d'oiseau.")
     distance_affichee: str = Field(examples=["2,3 km"])
 
     maj: dt.datetime | None = Field(default=None, description="Date du dernier changement de prix.")
     maj_affichee: str | None = Field(
-        default=None, description="L'age du prix, dit comme a l'oral.", examples=["il y a 2 heures"]
+        default=None, description="L'âge du prix, dit comme à l'oral.", examples=["il y a 2 heures"]
     )
     prix_date_de_plus_de_24h: bool = Field(
         default=False,
-        description="Vrai si le prix n'a pas ete releve depuis plus de vingt-quatre heures.",
+        description="Vrai si le prix n'a pas été relevé depuis plus de vingt-quatre heures.",
     )
 
     itineraires: dict[str, str] = Field(
@@ -137,7 +137,7 @@ def _horodatage(valeur: Any) -> dt.datetime | None:
         instant = dt.datetime.fromisoformat(valeur)
     except ValueError:
         return None
-    # Un instant naif viendrait d'un changement de contrat ; on le refuse plutot que
+    # Un instant naif viendrait d'un changement de contrat ; on le refuse plutôt que
     # de lui supposer un fuseau et de se tromper d'une heure deux fois par an.
     return instant if instant.tzinfo is not None else None
 

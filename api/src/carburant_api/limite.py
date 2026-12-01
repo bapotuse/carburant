@@ -1,7 +1,7 @@
 """Limitation de débit par adresse IP.
 
 Un service public gratuit finit toujours par être aspiré. Sans garde-fou, une seule
-boucle mal écrite peut saturer le VPS — qui a 10 Go de RAM et partage son CPU — et
+boucle mal écrite peut saturer le VPS — qui à 10 Go de RAM et partage son CPU — et
 rendre le site indisponible pour tout le monde.
 
 **Pourquoi un compteur en mémoire et pas Redis.** Il n'y a qu'un conteneur d'API sur
@@ -62,9 +62,9 @@ def interne(adresse: str) -> bool:
     **La boucle locale ne suffisait pas.** Le rendu serveur appelle l'API depuis le
     conteneur web, dont l'adresse est celle du réseau Docker : ses requêtes étaient
     comptées, et toutes sous la **même** adresse. Mesuré le 01/12/2026 : 116 refus
-    en vingt minutes, et le visiteur voyait « Le site a flanché ». Le rendu serveur
+    en vingt minutes, et le visiteur voyait « Le site à flanché ». Le rendu serveur
     transmet désormais le `X-Forwarded-For` du visiteur ; cette exemption reste pour
-    ce qui n'en a pas, comme la sonde de vivacité.
+    ce qui n'en à pas, comme la sonde de vivacité.
     """
     try:
         return ipaddress.ip_address(adresse).is_private or adresse == "unknown"
@@ -134,7 +134,7 @@ class Limiteur:
     def _faire_de_la_place(self) -> None:
         """Oublie les adresses les plus anciennes quand le dictionnaire est plein.
 
-        Sans cette borne, une attaque depuis des adresses tournantes ferait du
+        Sans cette borné, une attaque depuis des adresses tournantes ferait du
         limiteur lui-même un vecteur de déni de service.
         """
         if len(self._compteurs) < self.adresses_max:

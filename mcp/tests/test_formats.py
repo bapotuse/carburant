@@ -105,7 +105,7 @@ def test_date_et_heure_en_ete_decale_de_deux_heures() -> None:
 @pytest.mark.parametrize(
     ("ecart", "attendu"),
     [
-        (dt.timedelta(seconds=20), "a l'instant"),
+        (dt.timedelta(seconds=20), "à l'instant"),
         (dt.timedelta(minutes=1), "il y a 1 minute"),
         (dt.timedelta(minutes=7), "il y a 7 minutes"),
         (dt.timedelta(hours=1), "il y a 1 heure"),
@@ -124,7 +124,7 @@ def test_age_relatif(ecart: dt.timedelta, attendu: str) -> None:
 def test_age_relatif_d_une_date_dans_le_futur() -> None:
     """181 dates du flux etaient dans le futur quand on les lisait en UTC : la
     formulation ne doit pas devenir absurde pour autant."""
-    assert age_relatif(REF + dt.timedelta(minutes=50), reference=REF) == "a l'instant"
+    assert age_relatif(REF + dt.timedelta(minutes=50), reference=REF) == "à l'instant"
 
 
 @pytest.mark.parametrize(

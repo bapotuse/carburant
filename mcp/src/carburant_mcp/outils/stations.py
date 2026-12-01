@@ -43,7 +43,7 @@ modèle n'en citerait que les premières de toute façon."""
 class ReponseStations(BaseModel):
     """Les stations les moins chères autour d'un lieu."""
 
-    lieu: str = Field(description="Le lieu tel que le geocodeur l'a comprise.")
+    lieu: str = Field(description="Le lieu tel que le géocodeur l'a comprise.")
     carburant: str = Field(description="Code du carburant retenu.")
     carburant_libelle: str
     rayon_km: float
@@ -51,7 +51,7 @@ class ReponseStations(BaseModel):
         description="Les moins cheres d'abord. Vide si aucune station ne vend ce carburant."
     )
     total_dans_le_rayon: int = Field(description="Stations trouvees avant de n'en garder que cinq.")
-    texte: str = Field(description="La reponse en une phrase ou deux, prete a etre lue.")
+    texte: str = Field(description="La réponse en une phrase ou deux, prete à être lue.")
 
 
 class ReponseAutonomie(BaseModel):
@@ -63,10 +63,10 @@ class ReponseAutonomie(BaseModel):
     autonomie_km: float
     meilleure: StationLisible | None = None
     la_plus_proche: StationLisible | None = Field(
-        default=None, description="Ce que ferait quelqu'un qui ne calcule pas. Sert de reference."
+        default=None, description="Ce que ferait quelqu'un qui ne calcule pas. Sert de référence."
     )
     economie_eur: float = Field(
-        default=0.0, description="Ce qu'on gagne a aller a la meilleure plutot qu'a la plus proche."
+        default=0.0, description="Ce qu'on gagne à aller à la meilleure plutôt qu'a la plus proche."
     )
     economie_affichee: str = Field(default="")
     stations: list[StationLisible] = Field(default_factory=list)
@@ -74,7 +74,7 @@ class ReponseAutonomie(BaseModel):
     hypotheses: dict[str, Any] = Field(
         default_factory=dict,
         description=(
-            "Ce que le calcul suppose : aller-retour, facteur de detour, marge "
+            "Ce que le calcul suppose : aller-retour, facteur de détour, marge "
             "d'autonomie, volume et consommation retenus. A citer si l'utilisateur "
             "demande d'ou sort le chiffre."
         ),
@@ -95,14 +95,14 @@ class ReponsePrixStation(BaseModel):
     prix: list[dict[str, Any]] = Field(
         default_factory=list,
         description=(
-            "Un element par carburant : code, libelle, prix, date, fraicheur, et "
+            "Un element par carburant : code, libellé, prix, date, fraîcheur, et "
             "`rupture` quand la station annonce le carburant sans en avoir."
         ),
     )
     distance_de_l_adresse_km: float | None = Field(
         default=None,
         description=(
-            "Rempli seulement quand la station a ete trouvee par une adresse et non "
+            "Rempli seulement quand la station à été trouvée par une adresse et non "
             "par son identifiant. Si cette distance est grande, c'est que l'adresse "
             "ne designait pas cette station : il faut le dire."
         ),
@@ -139,16 +139,16 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         description=(
             "Les stations les moins cheres autour d'un lieu, pour un carburant.\n\n"
             "**Choisis cet outil** quand la question est « ou est l'essence la moins "
-            "chere pres de moi ? » ou « combien coute le gazole a tel endroit ? ». Si "
+            "chère pres de moi ? » ou « combien coûte le gazole à tel endroit ? ». Si "
             "l'utilisateur donne une autonomie restante, prefere "
-            "`meilleure_station_avec_autonomie`, qui compte le cout du detour.\n\n"
-            "`lieu` est du texte libre : « le Prado a Marseille », « 40 avenue du "
-            "Prado, 13006 Marseille », « 13008 ». Si l'adresse est ambigue, l'outil "
+            "`meilleure_station_avec_autonomie`, qui compte le coût du détour.\n\n"
+            "`lieu` est du texte libre : « le Prado à Marseille », « 40 avenue du "
+            "Prado, 13006 Marseille », « 13008 ». Si l'adresse est ambiguë, l'outil "
             "refuse et liste les candidats : demande alors lequel, ne choisis pas.\n\n"
             "`carburant` accepte les synonymes courants (« diesel », « sans plomb 95 », "
             "« E10 », « GPL »). « Super » et « essence » sont refuses parce qu'ils "
             "designent plusieurs carburants.\n\n"
-            "La reponse donne au plus cinq stations, les moins cheres d'abord, chacune "
+            "La réponse donne au plus cinq stations, les moins cheres d'abord, chacune "
             "avec son prix, **la date du prix**, la distance et des liens d'itineraire. "
             "Cite toujours la date : un prix sans sa date devient faux en silence."
         ),
@@ -158,7 +158,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         lieu: Annotated[str, Field(description="Adresse, quartier, ville ou code postal.")],
         carburant: Annotated[str, Field(description="Carburant voulu, synonymes acceptes.")],
         rayon_km: Annotated[
-            float, Field(gt=0, le=50, description="Rayon de recherche en kilometres.")
+            float, Field(gt=0, le=50, description="Rayon de recherche en kilomètres.")
         ] = 5.0,
     ) -> ReponseStations:
         with relayer():
@@ -197,33 +197,33 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         name="meilleure_station_avec_autonomie",
         title="Meilleure station avec une autonomie limitée",
         description=(
-            "La station au **cout reel le plus bas**, detour compris, parmi celles "
+            "La station au **coût réel le plus bas**, détour compris, parmi celles "
             "qu'on peut encore atteindre.\n\n"
             "**Choisis cet outil** des que l'utilisateur parle d'autonomie, de reserve, "
-            "de « il me reste X km », ou demande si un detour vaut le coup. C'est la "
+            "de « il me reste X km », ou demande si un détour vaut le coup. C'est la "
             "question que `trouver_station_moins_chere` ne sait pas trancher : la "
-            "station la moins chere n'est pas toujours la moins chere, parce qu'y aller "
+            "station la moins chère n'est pas toujours la moins chère, parce qu'y aller "
             "consomme du carburant.\n\n"
-            "Le cout reel vaut `prix x litres + prix x (2 x distance x consommation / "
-            "100)`. La reponse porte le champ `hypotheses` : aller-retour depuis la "
-            "position, carburant du trajet valorise au prix de la station, distance "
-            "routiere **estimee** a partir de la distance a vol d'oiseau. Cite ces "
-            "hypotheses si on te demande d'ou sort le chiffre, et ne presente jamais le "
-            "cout comme exact.\n\n"
-            "Une marge de securite de 20 % est appliquee a l'autonomie annoncee : on ne "
-            "recommande pas une station a l'exacte limite du reservoir. Si rien n'est "
-            "atteignable, la reponse le dit dans `avertissement` — relaie-le, ne propose "
+            "Le coût réel vaut `prix x litres + prix x (2 x distance x consommation / "
+            "100)`. La reponse porte le champ `hypothèses` : aller-retour depuis la "
+            "position, carburant du trajet valorisé au prix de la station, distance "
+            "routière **estimée** à partir de la distance à vol d'oiseau. Cite ces "
+            "hypothèses si on te demande d'ou sort le chiffre, et ne presente jamais le "
+            "coût comme exact.\n\n"
+            "Une marge de securite de 20 % est appliquee à l'autonomie annoncée : on ne "
+            "recommande pas une station à l'exacte limite du reservoir. Si rien n'est "
+            "atteignable, la réponse le dit dans `avertissement` — relaie-le, ne propose "
             "pas une station hors de portee."
         ),
         annotations=LECTURE_SEULE,
     )
     async def meilleure_station_avec_autonomie(
-        lieu: Annotated[str, Field(description="Position de depart, en texte libre.")],
+        lieu: Annotated[str, Field(description="Position de départ, en texte libre.")],
         carburant: Annotated[str, Field(description="Carburant voulu, synonymes acceptes.")],
         autonomie_km: Annotated[
             float,
             Field(
-                gt=0, le=1500, description="Kilometres restants annonces par le tableau de bord."
+                gt=0, le=1500, description="Kilomètres restants annonces par le tableau de bord."
             ),
         ],
         litres: Annotated[
@@ -232,7 +232,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 default=None,
                 gt=0,
                 le=500,
-                description="Volume du plein. Par defaut 40 L, une valeur d'exemple et non une moyenne mesuree.",
+                description="Volume du plein. Par défaut 40 L, une valeur d'exemple et non une moyenne mesurée.",
             ),
         ] = None,
     ) -> ReponseAutonomie:
@@ -275,7 +275,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 f"{nommer(meilleure)} — {meilleure.prix_affiche}"
                 + (f" ({meilleure.maj_affichee})" if meilleure.maj_affichee else "")
                 + f", a {meilleure.distance_affichee}. Plein estime a {euros(cout)}, "
-                "detour aller-retour compris."
+                "détour aller-retour compris."
             )
             if economie > 0 and plus_proche is not None:
                 texte += (
@@ -283,9 +283,9 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                     f"({nommer(plus_proche)}, {plus_proche.prix_affiche})."
                 )
             elif plus_proche is not None and plus_proche.id == meilleure.id:
-                texte += " C'est aussi la plus proche : il n'y a rien a gagner ailleurs."
+                texte += " C'est aussi la plus proche : il n'y a rien à gagner ailleurs."
             if meilleure.prix_date_de_plus_de_24h:
-                texte += " Attention, ce prix a plus de 24 h."
+                texte += " Attention, ce prix à plus de 24 h."
 
         return ReponseAutonomie(
             lieu=place.libelle,
@@ -312,17 +312,17 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         title="Tous les prix d'une station",
         description=(
             "Tous les carburants d'une seule station, avec leurs prix et leurs dates.\n\n"
-            "**Choisis cet outil** quand l'utilisateur designe une station precise : "
-            "« et a la station Total du boulevard Michelet ? », « combien coute le "
-            "gazole a la 13008003 ? ». Pour chercher autour d'un lieu, prends "
+            "**Choisis cet outil** quand l'utilisateur désigne une station precise : "
+            "« et à la station Total du boulevard Michelet ? », « combien coûte le "
+            "gazole à la 13008003 ? ». Pour chercher autour d'un lieu, prends "
             "`trouver_station_moins_chere`.\n\n"
             "`station` accepte un identifiant officiel (que des chiffres) ou une "
             "adresse. Avec une adresse, l'outil prend la station **la plus proche** et "
             "rend `distance_de_l_adresse_km` : si cette distance depasse quelques "
             "centaines de metres, dis-le, parce que ce n'est probablement pas la "
             "station voulue.\n\n"
-            "Contrairement a une recherche, cette reponse **ne cache rien** : les prix "
-            "perimes y figurent avec leur date, et les carburants en rupture sont "
+            "Contrairement à une recherche, cette réponse **ne cache rien** : les prix "
+            "périmés y figurent avec leur date, et les carburants en rupture sont "
             "marques comme tels. Ne presente pas un prix perime comme le prix du jour."
         ),
         annotations=LECTURE_SEULE,
@@ -331,8 +331,8 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
         station: Annotated[
             # `str | int` et non `str` : un client qui passe un identifiant ecrit
             # naturellement `13008003` sans guillemets, et JSON en fait un entier. Un
-            # schema strict repondait alors « Input should be a valid string », ce qui
-            # est une erreur de notre cote deguisee en erreur de l'appelant. Trouve en
+            # schéma strict repondait alors « Input should be à valid string », ce qui
+            # est une erreur de notre côté deguisee en erreur de l'appelant. Trouve en
             # interrogeant le serveur avec MCP Inspector, pas en relisant le code.
             str | int,
             Field(description="Identifiant officiel (chiffres) ou adresse de la station."),
@@ -383,7 +383,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 lisible["maj_affichee"] = vue.maj_affichee
             prix.append(lisible)
 
-        # `enseigne` est un **objet** dans la reponse de l'API, pas une chaine :
+        # `enseigne` est un **objet** dans la réponse de l'API, pas une chaine :
         # le lire tel quel donnait « {'nom': 'TotalEnergies', ...} » dans le titre.
         enseigne = lire_enseigne(fiche.get("enseigne"))
         nom = enseigne or fiche.get("adresse") or f"station {fiche['id']}"
