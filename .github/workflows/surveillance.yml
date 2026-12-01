@@ -18,6 +18,14 @@ name: Surveillance
 
 on:
   workflow_dispatch:
+    inputs:
+      essai:
+        description: >-
+          Forcer l'echec, pour verifier que l'alerte sonne vraiment. Une alerte qui
+          n'a jamais sonne n'est pas une alerte : elle ouvre une issue d'essai, que
+          la verification suivante refermera toute seule.
+        type: boolean
+        default: false
   schedule:
     - cron: '*/30 * * * *'
 
@@ -74,6 +82,10 @@ jobs:
             [ "$jours" -gt 10 ] || ennuis="$ennuis\n- le certificat expire dans $jours jours"
           else
             ennuis="$ennuis\n- le certificat n'a pas pu etre lu"
+          fi
+
+          if [ "${{ inputs.essai }}" = "true" ]; then
+            ennuis="$ennuis\n- **essai volontaire** : rien ne va mal, on verifie seulement que l'alerte sonne."
           fi
 
           if [ -n "$ennuis" ]; then
