@@ -16,8 +16,22 @@ set -euo pipefail
 
 RACINE=/opt/carburant
 DEPOT=/var/sauvegardes/carburant
-QUOTIDIENNES=7
-HEBDOMADAIRES=4
+
+# **4 et 2, et non les 7 et 4 de la spec.** Mesure du 01/12/2026 sur le VPS : le
+# disque fait 30 Go, il en reste 5,0 libres -- la base en occupe 8,5 a elle seule --
+# et un dump pese 507 Mo. La rotation prevue demanderait 5,6 Go : elle ne tient pas.
+# Celle-ci en demande 3,0 et laisse 2 Go de marge.
+#
+# Ce n'est pas grave, et c'est la partie interessante : **ces donnees sont
+# reproductibles**. `etl backfill` reconstruit les vingt ans depuis les archives
+# publiques en 3 h 20. La sauvegarde epargne ces 3 h 20 ; elle n'est pas la seule
+# copie de quoi que ce soit. Une copie hors du VPS reste a decider avec Baptiste.
+QUOTIDIENNES=4
+HEBDOMADAIRES=2
+
+# En dessous, on ne sauvegarde pas : un disque plein arrete Postgres, et une
+# sauvegarde qui met la production a terre est pire que pas de sauvegarde.
+MARGE_MINIMALE_MO=1500
 
 cd "$RACINE"
 compose() { docker compose -f compose.prod.yaml "$@"; }
@@ -54,6 +68,18 @@ mesurer() {
 
 sauvegarder() {
   mkdir -p "$DEPOT"
+
+  titre "La place avant"
+  local libre
+  libre=$(place_libre_mo "$DEPOT")
+  echo "libre : ${libre} Mo"
+  if [ "$libre" -lt "$MARGE_MINIMALE_MO" ]; then
+    echo "moins de ${MARGE_MINIMALE_MO} Mo libres : on ne sauvegarde pas." >&2
+    echo "La production passe avant la sauvegarde : un disque plein arrete Postgres." >&2
+    ls -lh "$DEPOT" 2>/dev/null || true
+    exit 1
+  fi
+
   local horodatage fichier octets debut fin
   horodatage=$(date -u +%Y-%m-%dT%H%M%SZ)
   fichier="$DEPOT/carburant-$horodatage.dump"

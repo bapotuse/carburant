@@ -255,3 +255,14 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
   « Y aller » a cet instant. Remplacee par une verification plus forte -- en bas du
   document, la ou scroller ne degage plus rien, le dernier lien n'est recouvert d'aucun
   pixel.
+- **Rotation des sauvegardes : 4 quotidiennes + 2 hebdomadaires**, et non les 7 + 4 de
+  la spec. Mesure du 01/12/2026 sur le VPS : 5,0 Go libres sur 30, dump de 507 Mo en
+  182 s, donc 5,6 Go demandes pour 5,0 disponibles. La retenue en demande 3,0. Le
+  compromis tient parce que **les donnees sont reproductibles** : `etl backfill` les
+  reconstruit depuis les archives publiques en 3 h 20. Alternative ecartee : garder la
+  rotation de la spec et remplir le disque, ce qui arrete Postgres.
+- **Alerte par GitHub Actions, pas healthchecks.io.** Le service de la spec demande un
+  compte a Baptiste ; un workflow interroge le site toutes les demi-heures et ouvre une
+  issue, ce qui le notifie par un canal qu'il a deja. Depuis l'exterieur dans les deux
+  cas, ce qui est le point : un mail envoye par le serveur ne partirait pas s'il tombe.
+  A reevaluer si Baptiste veut une notification par telephone.

@@ -59,8 +59,14 @@ un `email` sans argument et Caddy redémarre en boucle. Et pas de `Cache-Control
   aux minutes 2, 17, 32 et 47 (à l'heure ronde, tout le monde interroge la même source en même
   temps). Planification **en production seulement** : en développement la collecte reste à la
   demande (`make etl`).
-- Sauvegardes : `pg_dump` quotidien compressé, rotation 7 quotidiennes + 4 hebdomadaires, copie hors du VPS (destination à choisir en cadrage), procédure de restauration écrite et exécutée une fois pour de vrai.
-- Monitoring minimal : `/v1/sante` ; logs JSON sur stdout ; alerte si la collecte échoue ou si les données vieillissent, via un « dead man's switch » (par exemple healthchecks.io : l'ETL envoie un signal après chaque exécution réussie, et l'absence de signal alerte Baptiste par mail ou notification) ; surveillance de disponibilité de la page d'accueil par le même service.
+- Sauvegardes : `pg_dump` quotidien compressé, rotation ~~7 quotidiennes + 4 hebdomadaires~~ **[corrigé 01/12/2026] 4 quotidiennes + 2 hebdomadaires**, copie hors du VPS (destination à choisir en cadrage), procédure de restauration écrite et exécutée une fois pour de vrai.
+  - **Mesuré sur le VPS le 01/12/2026** : disque de 30 Go dont **5,0 Go libres** (la base en occupe 8,5 à elle seule), dump de **507 Mo en 182 s**. La rotation prévue demanderait 5,6 Go : elle ne tient pas. Celle retenue en demande 3,0 et laisse 2 Go de marge, et le script refuse de sauvegarder sous 1,5 Go libre — un disque plein arrête Postgres, et une sauvegarde qui met la production à terre est pire que pas de sauvegarde.
+  - Le compromis est acceptable parce que **ces données sont reproductibles** : `etl backfill` reconstruit les vingt ans depuis les archives publiques en 3 h 20. La sauvegarde épargne ces 3 h 20 ; elle n'est la seule copie de rien.
+  - **La copie hors du VPS reste à décider avec Baptiste** : l'espace objet d'Oracle Cloud (20 Go gratuits sur son compte) est le candidat évident, et il demande une action de sa part.
+- Monitoring minimal : `/v1/sante` ; logs JSON sur stdout ; alerte si la collecte échoue ou si les données vieillissent, via un « dead man's switch » ; surveillance de disponibilité de la page d'accueil par le même moyen.
+  - **[tranché 01/12/2026]** Pas healthchecks.io, qui demande un compte : le workflow `surveillance.yml` interroge le site **depuis GitHub** toutes les demi-heures et ouvre une issue. Baptiste reçoit une notification GitHub, le seul canal dont il dispose déjà. Depuis l'extérieur, et c'est le point : un mail envoyé par le serveur lui-même ne partirait pas s'il tombait.
+  - Quatre vérifications, chacune attrapant une panne que les autres laissent passer : l'accueil répond **et contient son titre** (une page blanche répond 200) ; `/v1/sante` dit `ok`, ce qui bascule seul si la collecte s'arrête plus d'une heure ; `/v1/meta` annonce plus de 5 000 stations (une base vide répond 200) ; le certificat expire dans plus de dix jours.
+  - Une seule issue ouverte à la fois, les suivantes commentent, et le premier passage au vert la referme.
 - Sécurité : mises à jour de sécurité automatiques (unattended-upgrades), secrets dans un `.env` sur le VPS (droits 600), aucun port d'administration exposé.
 
 ## README final
