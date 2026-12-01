@@ -33,8 +33,10 @@ const BUDGETS = [
   { chemin: '/tendances', plafond: 120 },
   { chemin: '/empreinte', plafond: 120 },
   { chemin: '/comprendre-le-prix', plafond: 120 },
-  // La carte charge MapLibre : son poids est connu, assumé, et seulement là.
-  { chemin: '/carte', plafond: null },
+  // La carte a enfin un plafond, parce qu'elle est enfin mesurée pour ce qu'elle
+  // est : MapLibre et la scène 3D sont préfetchés, pas bloquants. Le code qui
+  // bloque la page pèse ici autant que sur l'accueil.
+  { chemin: '/carte', plafond: 120 },
 ]
 
 function attendre(ms) {
@@ -68,11 +70,32 @@ async function demarrer() {
   throw new Error("le serveur de prévisualisation n'a pas démarré")
 }
 
-/** Les modules que la page déclare, en chemins publics. */
+/**
+ * Les modules que la page déclare, séparés en deux tas.
+ *
+ * **`prefetch` n'est pas `modulepreload`**, et les confondre vide la mesure de son
+ * sens. Un `modulepreload` et un `<script src>` sont téléchargés avant que la page
+ * réponde au doigt ; un `prefetch` part à l'inactivité, en priorité basse, et peut
+ * ne jamais partir. Nuxt préfetche les morceaux dynamiques — MapLibre, la scène 3D.
+ *
+ * Ce script les comptait tous ensemble : la carte pesait soudain 134 Ko de plus le
+ * jour où la 3D est arrivée, alors qu'elle ne se charge qu'à l'ouverture du panneau
+ * d'autonomie. C'est le défaut même que ce fichier avait été écrit pour corriger,
+ * d'un cran plus fin.
+ */
 function modules(html) {
-  const trouves = new Set()
-  for (const m of html.matchAll(/(?:src|href)="(\/_nuxt\/[^"]+\.m?js)"/g)) trouves.add(m[1])
-  return [...trouves]
+  const bloquants = new Set()
+  const differes = new Set()
+  for (const m of html.matchAll(/<(script|link)\s([^>]*)>/g)) {
+    const [, balise, attributs] = m
+    const url = attributs.match(/(?:src|href)="(\/_nuxt\/[^"]+\.m?js)"/)?.[1]
+    if (!url) continue
+    const rel = attributs.match(/rel="([^"]+)"/)?.[1]
+    if (balise === 'script' || rel === 'modulepreload') bloquants.add(url)
+    else differes.add(url)
+  }
+  for (const url of bloquants) differes.delete(url)
+  return { bloquants: [...bloquants], differes: [...differes] }
 }
 
 async function poids(chemins) {
@@ -90,16 +113,18 @@ try {
   for (const { chemin, plafond } of BUDGETS) {
     const reponse = await fetch(`http://127.0.0.1:${PORT}${chemin}`)
     const html = await reponse.text()
-    const liste = modules(html)
-    if (liste.length === 0) {
+    const { bloquants, differes } = modules(html)
+    if (bloquants.length === 0) {
       console.error(`${chemin} : aucun module declare — la page n'a pas ete rendue`)
       echec = true
       continue
     }
-    const ko = Math.round((await poids(liste)) / 1024)
+    const ko = Math.round((await poids(bloquants)) / 1024)
+    const koDifferes = Math.round((await poids(differes)) / 1024)
     const limite = plafond === null ? 'sans plafond' : `plafond ${plafond} Ko`
+    const suite = differes.length ? ` + ${koDifferes} Ko prefetches` : ''
     console.log(
-      `${chemin.padEnd(22)} ${String(ko).padStart(4)} Ko gzip  (${liste.length} modules, ${limite})`,
+      `${chemin.padEnd(22)} ${String(ko).padStart(4)} Ko gzip  (${bloquants.length} modules, ${limite})${suite}`,
     )
     if (plafond !== null && ko > plafond) {
       console.error(`::error::Budget JS depasse sur ${chemin} : ${ko} Ko gzip pour ${plafond}.`)

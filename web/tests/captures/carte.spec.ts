@@ -188,3 +188,93 @@ test('la feuille se tire au doigt, et le glissement ne se double pas d’un clic
   await page.mouse.up()
   await expect(poignee).toHaveAttribute('aria-expanded', 'false')
 })
+
+/* ------------------------------------------------------------- l'autonomie
+   « J'ai 20 km d'autonomie, où faire le plein ? » est une autre question, et la
+   page change de route pour y répondre : le classement se fait sur le coût réel,
+   détour compris. Ce qui est vérifié ici n'est pas l'apparence du cadran mais la
+   propriété : la liste change vraiment de contenu, et elle revient. */
+
+async function ouvrirLAutonomie(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: /autonomie/i }).click()
+  await expect(page.locator('#bloc-autonomie')).toBeVisible()
+}
+
+test("le panneau d'autonomie classe par coût réel, et on en revient", async ({ page }) => {
+  const plaintes: string[] = []
+  page.on('console', (m) => m.type() === 'error' && plaintes.push(m.text()))
+  page.on('pageerror', (e) => plaintes.push(`pageerror: ${e.message}`))
+
+  await ouvrirAvecPosition(page)
+  // Avant : la liste est celle des prix, dont le héros est le prix au litre.
+  await expect(page.locator('.station .prix').first()).toBeVisible()
+  await expect(page.locator('.station__montant')).toHaveCount(0)
+
+  await ouvrirLAutonomie(page)
+
+  // Après : le héros est le coût réel, et la page dit ses hypothèses. Sans cette
+  // dernière, un chiffre qu'on ne peut pas refaire soi-même s'affiche devant
+  // quelqu'un qui va rouler sur la foi de ce qu'on lui dit.
+  await expect(page.locator('.station__montant').first()).toBeVisible({ timeout: 25_000 })
+  await expect(page.locator('.feuille__hypotheses')).toContainText('aller-retour')
+  const cout = await page.locator('.station__montant').first().innerText()
+  expect(cout).toMatch(/\d+,\d{2}\s*€/)
+
+  // Et on revient : le bouton rebascule sur la recherche par prix.
+  await page.getByRole('button', { name: /moins cher/i }).click()
+  await expect(page.locator('.station__montant')).toHaveCount(0, { timeout: 25_000 })
+  await expect(page.locator('.station .prix').first()).toBeVisible()
+
+  expect(plaintes, plaintes.join('\n')).toEqual([])
+})
+
+test("le cadran d'autonomie reste utilisable sans 3D", async ({ page }) => {
+  // Mouvement réduit demandé : la scène ne doit pas se charger du tout. Le cadran
+  // plat, lui, reste là et suit la valeur — c'est lui le repli, et il est meilleur
+  // qu'une image rendue : il est interactif et annoncé par les lecteurs d'écran.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await ouvrirAvecPosition(page)
+  await ouvrirLAutonomie(page)
+
+  await expect(page.locator('.cadran')).toHaveAttribute('data-volume', 'non')
+  await expect(page.locator('.jauge3d')).toHaveCount(0)
+  // Le cadran plat n'est pas effacé : rien n'est posé par-dessus.
+  await expect(page.locator('.jauge__svg--efface')).toHaveCount(0)
+
+  // Le contrôle reste un `input` : il répond au clavier, et la valeur suit.
+  const curseur = page.locator('.jauge__curseur')
+  const avant = await curseur.inputValue()
+  await curseur.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(curseur).not.toHaveValue(avant)
+  await expect(page.locator('.jauge__valeur')).toContainText('km')
+})
+
+test("le cadran d'autonomie en volume", async ({ page }, infos) => {
+  await ouvrirAvecPosition(page)
+  await ouvrirLAutonomie(page)
+  // On attend le **signal** de la première image, pas un délai : sans lui, la
+  // capture photographie une toile transparente une fois sur deux.
+  await expect(page.locator('.cadran[data-volume="oui"]')).toBeAttached({ timeout: 20_000 })
+  await expect(page.locator('.station__montant').first()).toBeVisible({ timeout: 25_000 })
+  await page.screenshot({
+    path: join(await dossier(), `carte-autonomie-${infos.project.name}.png`),
+    fullPage: false,
+  })
+})
+
+test("le cadran d'autonomie en volume, thème sombre", async ({ page }, infos) => {
+  // Le thème est posé **avant** la navigation, et non après coup. `setStyle` de
+  // MapLibre est asynchrone : bascule en cours de route, la capture montrait une
+  // feuille sombre au-dessus d'une carte restée crème.
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await ouvrirAvecPosition(page)
+  await attendreLaCarte(page)
+  await ouvrirLAutonomie(page)
+  await expect(page.locator('.cadran[data-volume="oui"]')).toBeAttached({ timeout: 20_000 })
+  await expect(page.locator('.station__montant').first()).toBeVisible({ timeout: 25_000 })
+  await page.screenshot({
+    path: join(await dossier(), `carte-autonomie-sombre-${infos.project.name}.png`),
+    fullPage: false,
+  })
+})

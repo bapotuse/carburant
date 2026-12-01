@@ -214,3 +214,23 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
 - **Capture de la carte feuille repliee** : la seule maquette montrait la feuille
   depliee, qui occupe 85 dvh. L'etat replie est le second etat de la page et le seul ou
   la carte occupe l'ecran.
+- **Objet 3D : R1, la jauge E -> F** (valide par Baptiste le 01/12/2026, « ok » sur la
+  recommandation). Elle est le seul des trois croquis a representer une donnee que
+  l'utilisateur saisit lui-meme. Alternatives ecartees : R2, la France en relief, plus
+  lourde et moins utile qu'une carte a plat ; R3, la goutte, decorative et liee a
+  aucune donnee.
+- **Le cadran 3D vit sur la carte, pas sur l'accueil.** `docs/specs/web.md` dit que
+  l'objet 3D de l'accueil ne doit jamais retarder la recherche ; c'est une contrainte,
+  pas une obligation d'en mettre un la. L'autonomie se saisit ou elle sert : a cote de
+  la liste qu'elle reclasse. L'accueil reste sans 3D.
+- **Le repli de la 3D est le cadran SVG, pas une image rendue depuis la scene**, ce que
+  prevoyait `docs/specs/web.md`. Le SVG est plus leger, il est annonce par les lecteurs
+  d'ecran et il suit la valeur saisie ; une image ne fait aucun des trois. Spec a
+  corriger.
+- **Carte : ouverture sur la liste** (option A, validee le 01/12/2026). La liste est la
+  reponse ; ouvrir sur la carte demanderait un geste avant de voir un prix. L'etat
+  replie reste a un doigt.
+- **Le budget JS separe le bloquant du prefetche.** Le script comptait les
+  `rel="prefetch"` avec les `modulepreload`, alors qu'un prefetch part a l'inactivite et
+  peut ne jamais partir. Mesure corrigee : la carte bloque sur **90 Ko**, comme
+  l'accueil, et prefetche 582 Ko. Elle a donc enfin un plafond (120 Ko).

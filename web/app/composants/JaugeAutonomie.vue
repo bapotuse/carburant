@@ -10,9 +10,17 @@
  */
 const modele = defineModel<number>({ required: true })
 
-const { max = 800 } = defineProps<{
+const { max = 800, volume = false } = defineProps<{
   /** Autonomie maximale saisissable, en kilometres. */
   max?: number
+  /**
+   * Vrai quand un cadran en volume est pose par-dessus **et a rendu**.
+   *
+   * Le SVG reste dans le document -- il porte les reperes E et F que la scene ne
+   * dessine pas -- mais son cadran et son aiguille s'effacent, sinon les deux se
+   * superposent et on lit deux aiguilles.
+   */
+  volume?: boolean
 }>()
 
 const SEUIL_RESERVE = 50
@@ -34,7 +42,7 @@ const identifiant = useId()
            Le SVG reste donc là, dessous : si la scène ne rend jamais sa première
            image, on voit le cadran plat, qui suit la même valeur. Jamais de trou. -->
       <div v-if="$slots.cadran" class="jauge__volume"><slot name="cadran" /></div>
-      <svg viewBox="0 0 120 72" class="jauge__svg">
+      <svg viewBox="0 0 120 72" class="jauge__svg" :class="{ 'jauge__svg--efface': volume }">
         <path
           d="M 14 64 A 46 46 0 0 1 106 64"
           fill="none"
@@ -98,6 +106,11 @@ const identifiant = useId()
 .jauge__svg {
   inline-size: 100%;
   block-size: auto;
+}
+
+/* Le cadran plat s'efface sous le volume, sauf ses reperes E et F. */
+.jauge__svg--efface > :not(.jauge__repere) {
+  opacity: 0;
 }
 
 /* Le volume couvre exactement le cadran plat. En `grid` plutot qu'en `absolute` :

@@ -23,6 +23,10 @@ const Cadran3D = shallowRef<Component | null>(null)
 /** Pourquoi la 3D n'est pas là. Affiché nulle part : sert au test et à la console. */
 const sansVolume = ref<string | null>('pas encore decide')
 
+/** Vrai une fois la **première image** rendue, pas à l'import : le cadran plat ne
+ *  s'efface qu'au moment où il y a vraiment quelque chose à sa place. */
+const volume = ref(false)
+
 /** Au-dessous, on considère l'appareil modeste et on s'abstient. */
 const COEURS_MINIMUM = 4
 const MEMOIRE_MINIMUM_GO = 4
@@ -72,10 +76,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="cadran" :data-volume="Cadran3D ? 'oui' : 'non'">
-    <JaugeAutonomie v-model="modele" :max="max">
+  <div class="cadran" :data-volume="volume ? 'oui' : 'non'">
+    <JaugeAutonomie v-model="modele" :max="max" :volume="volume">
       <template #cadran>
-        <component :is="Cadran3D" v-if="Cadran3D" :autonomie="modele" :max="max" />
+        <component
+          :is="Cadran3D"
+          v-if="Cadran3D"
+          :autonomie="modele"
+          :max="max"
+          @rendu="volume = true"
+        />
       </template>
     </JaugeAutonomie>
   </div>

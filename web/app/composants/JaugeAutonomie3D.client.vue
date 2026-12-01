@@ -41,6 +41,11 @@ const { autonomie, max } = defineProps<{
   max: number
 }>()
 
+const emettre = defineEmits<{
+  /** Emis a la premiere image rendue : le cadran plat peut s'effacer. */
+  rendu: []
+}>()
+
 const toile = ref<HTMLCanvasElement | null>(null)
 /** Faux tant que la scene n'a pas rendu sa premiere image : le repli reste visible. */
 const rendue = ref(false)
@@ -52,6 +57,7 @@ let moteur: WebGLRenderer | null = null
 let scene: Scene | null = null
 let camera: PerspectiveCamera | null = null
 let aiguille: Group | null = null
+let parcouru: Mesh | null = null
 let objet: Group | null = null
 let matieres: MeshStandardMaterial[] = []
 let demande = 0
@@ -69,16 +75,36 @@ function couleur(token: string, defaut: string): string {
   return lue || defaut
 }
 
+/** La part du balayage occupee, de 0 a 1. */
+function fractionDe(valeur: number): number {
+  return Math.min(1, Math.max(0, valeur / max))
+}
+
 /** L'angle de l'aiguille pour une autonomie donnee, de -60 a +60 degres. */
 function angle(valeur: number): number {
-  const fraction = Math.min(1, Math.max(0, valeur / max))
-  return BALAYAGE / 2 - fraction * BALAYAGE
+  return BALAYAGE / 2 - fractionDe(valeur) * BALAYAGE
+}
+
+/**
+ * L'arc parcouru. Sa longueur change avec la valeur, donc sa geometrie aussi.
+ *
+ * Un tore ne sait pas changer d'ouverture apres coup : on en refait un, et on jette
+ * l'ancien. C'est quelques dizaines de sommets, recalcules seulement quand le doigt
+ * s'arrete sur une valeur -- pas a chaque image.
+ */
+function geometrieParcourue(valeur: number): TorusGeometry {
+  // Un arc de longueur nulle fait une geometrie vide : on garde un filet visible.
+  const ouverture = Math.max(0.001, fractionDe(valeur) * BALAYAGE)
+  return new TorusGeometry(1.42, 0.075, 12, 48, ouverture)
 }
 
 function dessiner() {
   if (!moteur || !scene || !camera) return
   moteur.render(scene, camera)
-  rendue.value = true
+  if (!rendue.value) {
+    rendue.value = true
+    emettre('rendu')
+  }
 }
 
 /** Une seule image demandee par rafraichissement, quoi qu'il arrive. */
@@ -117,16 +143,20 @@ function construire(canvas: HTMLCanvasElement) {
   moteur.outputColorSpace = SRGBColorSpace
 
   scene = new Scene()
-  camera = new PerspectiveCamera(32, 1, 0.1, 100)
-  camera.position.set(0, 0.9, 6.4)
-  camera.lookAt(0, 0, 0)
+  camera = new PerspectiveCamera(30, 1, 0.1, 100)
+  // Reculee et legerement haute : le boitier entier tient dans le cadre, y compris
+  // quand on le fait tourner. Trop pres, le bas du cylindre sortait de la boite.
+  camera.position.set(0, 1.1, 9)
+  camera.lookAt(0, -0.1, 0)
 
   objet = new Group()
   scene.add(objet)
 
+  // Le boitier prend `--ligne` et le cadran `--fond` : sur `--surface`, les deux
+  // teintes etaient a un cheveu l'une de l'autre et l'objet n'avait pas de bord.
   const boitier = new Mesh(
     new CylinderGeometry(2, 2, 0.45, 64),
-    materiau('--surface', '#ece3d3', 0.85),
+    materiau('--ligne', '#ddd2bf', 0.85),
   )
   boitier.rotation.x = Math.PI / 2
   objet.add(boitier)
@@ -139,14 +169,23 @@ function construire(canvas: HTMLCanvasElement) {
   cadran.position.z = 0.24
   objet.add(cadran)
 
-  // L'arc parcouru : un tore partiel, exactement le balayage de l'aiguille.
-  const arc = new Mesh(
+  // Deux arcs superposes : la piste entiere, et la part parcourue par-dessus.
+  // Un seul arc plein dirait « plein » quel que soit le niveau -- c'est ce que la
+  // premiere version affichait, et la capture le montrait tout de suite.
+  const piste = new Mesh(
     new TorusGeometry(1.42, 0.07, 12, 48, BALAYAGE),
-    materiau('--terracotta', '#b85c38', 0.6),
+    materiau('--ligne', '#ddd2bf', 0.9),
   )
-  arc.rotation.z = Math.PI / 2 - BALAYAGE / 2
-  arc.position.z = 0.3
-  objet.add(arc)
+  piste.rotation.z = Math.PI / 2 - BALAYAGE / 2
+  piste.position.z = 0.3
+  objet.add(piste)
+
+  parcouru = new Mesh(geometrieParcourue(autonomie), materiau('--terracotta', '#b85c38', 0.6))
+  // L'arc part de E, a gauche : meme origine que l'aiguille a fond a gauche.
+  parcouru.rotation.z = Math.PI / 2 + BALAYAGE / 2
+  parcouru.scale.y = -1
+  parcouru.position.z = 0.32
+  objet.add(parcouru)
 
   aiguille = new Group()
   aiguille.position.z = 0.34
@@ -188,9 +227,11 @@ function redimensionner() {
 
 function relireLesCouleurs() {
   if (!matieres.length) return
+  // Dans l'ordre de creation des materiaux : boitier, cadran, piste, parcouru, encre.
   const tokens: [string, string][] = [
-    ['--surface', '#ece3d3'],
+    ['--ligne', '#ddd2bf'],
     ['--fond', '#f6f1e8'],
+    ['--ligne', '#ddd2bf'],
     ['--terracotta', '#b85c38'],
     ['--encre', '#2a2420'],
   ]
@@ -247,6 +288,7 @@ function liberer() {
   camera = null
   objet = null
   aiguille = null
+  parcouru = null
 }
 
 function surVisibilite() {
@@ -261,8 +303,10 @@ function surVisibilite() {
 watch(
   () => autonomie,
   (valeur) => {
-    if (!aiguille) return
+    if (!aiguille || !parcouru) return
     aiguille.rotation.z = angle(valeur)
+    parcouru.geometry.dispose()
+    parcouru.geometry = geometrieParcourue(valeur)
     redessiner()
   },
 )
@@ -312,7 +356,9 @@ onBeforeUnmount(liberer)
 .jauge3d {
   display: block;
   inline-size: 100%;
-  aspect-ratio: 3 / 2;
+  /* Les proportions du cadran plat, 120 x 72 : la scene couvre exactement la meme
+     boite, donc rien ne bouge au moment ou elle apparait. */
+  aspect-ratio: 5 / 3;
   /* Le doigt qui descend fait defiler la page ; seul le mouvement horizontal
      tourne l'objet. */
   touch-action: pan-y;

@@ -436,6 +436,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
   font-size: var(--t-s);
 }
 
+/* L'economie : le chiffre qui justifie le detour. */
+.feuille__economie {
+  margin: 0;
+  color: var(--terracotta-texte);
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+.feuille__economie--nulle {
+  color: var(--encre-2);
+  font-weight: 400;
+}
+
+.feuille__hypotheses {
+  margin: var(--e-3) 0 0;
+  color: var(--encre-2);
+  font-size: var(--t-xs);
+  line-height: 1.5;
+}
+
 .feuille__compte {
   display: flex;
   align-items: center;
@@ -458,6 +478,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
      par un aplat : la couleur seule ne doit pas porter le sens. */
   border-inline-start: 3px solid var(--terracotta);
   padding-inline-start: var(--e-3);
+}
+
+/* Le bouton d'autonomie : un bouton, pas un champ. Il etait large et plat, et se
+   lisait comme une zone de saisie vide. */
+.feuille__autonomie {
+  justify-self: start;
+  min-block-size: var(--cible-min);
+  padding: var(--e-2) var(--e-4);
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--terracotta-texte);
+  font: inherit;
+  font-size: var(--t-s);
+  cursor: pointer;
+}
+
+.feuille__autonomie[aria-expanded='true'] {
+  border-color: var(--terracotta);
+  background: var(--surface);
+}
+
+.feuille__jauge {
+  display: grid;
+  justify-items: center;
 }
 
 .feuille__commandes {
