@@ -37,4 +37,4 @@ jobs:
 
       - name: La forme des feuilles « VAT » et « Excise duties »
         if: always()
-        run: uv run python infra/scripts/reconnaissance_bulletin_colonnes.py
+        run: uv run --package carburant-etl python infra/scripts/reconnaissance_bulletin_colonnes.py
