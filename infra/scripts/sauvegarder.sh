@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Sauvegarde de la base de production, executee SUR LE VPS.
+#
+# Jamais lance a la main : .github/workflows/sauvegarde.yml le copie et l'execute
+# par ssh. Trois modes, parce que la premiere chose a faire avec une sauvegarde est
+# de savoir ce qu'elle coute, et la seconde de la restaurer pour de vrai.
+#
+#   mesurer            n'ecrit rien. Taille du dump, duree, place disponible.
+#   sauvegarder        ecrit le dump, puis applique la rotation.
+#   restaurer-a-blanc  rejoue la derniere sauvegarde dans une base temporaire,
+#                      compte ses lignes, et la supprime.
+#
+# Le format est `custom` (-Fc) : compresse, et surtout restaurable **table par
+# table**. Un dump SQL en clair de 64 millions de lignes ne se restaure qu'en entier.
+set -euo pipefail
+
+RACINE=/opt/carburant
+DEPOT=/var/sauvegardes/carburant
+QUOTIDIENNES=7
+HEBDOMADAIRES=4
+
+cd "$RACINE"
+compose() { docker compose -f compose.prod.yaml "$@"; }
+titre() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
+
+# Les identifiants viennent du .env du VPS, jamais d'une valeur ecrite ici.
+# shellcheck disable=SC1091
+set -a && . "$RACINE/.env" && set +a
+UTILISATEUR="${POSTGRES_USER:-carburant}"
+BASE="${POSTGRES_DB:-carburant}"
+
+place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
+
+mesurer() {
+  titre "La place"
+  df -h / "$DEPOT" 2>/dev/null || df -h /
+  echo "base : $(compose exec -T db psql -U "$UTILISATEUR" -d "$BASE" -tAc \
+    "select pg_size_pretty(pg_database_size('$BASE'))")"
+
+  titre "Ce que pese un dump"
+  # Ecrit dans le vide : on mesure sans avoir besoin de la place pour le garder.
+  local debut fin octets
+  debut=$(date +%s)
+  octets=$(compose exec -T db pg_dump -U "$UTILISATEUR" -d "$BASE" -Fc -Z 6 | wc -c)
+  fin=$(date +%s)
+  echo "dump : $(numfmt --to=iec "$octets") en $((fin - debut)) s"
+  local total=$(( (QUOTIDIENNES + HEBDOMADAIRES) * octets / 1048576 ))
+  echo "rotation ${QUOTIDIENNES}+${HEBDOMADAIRES} : ${total} Mo"
+  echo "libre sur / : $(place_libre_mo /) Mo"
+  if [ "$total" -gt "$(place_libre_mo /)" ]; then
+    echo "ATTENTION : la rotation prevue ne tient pas sur ce disque."
+  fi
+}
+
+sauvegarder() {
+  mkdir -p "$DEPOT"
+  local horodatage fichier octets debut fin
+  horodatage=$(date -u +%Y-%m-%dT%H%M%SZ)
+  fichier="$DEPOT/carburant-$horodatage.dump"
+
+  titre "Sauvegarde"
+  debut=$(date +%s)
+  # Dans un fichier temporaire d'abord : un dump interrompu ne doit jamais porter
+  # le nom d'une sauvegarde valide, sinon la rotation finirait par ne garder que
+  # des fichiers tronques.
+  compose exec -T db pg_dump -U "$UTILISATEUR" -d "$BASE" -Fc -Z 6 > "$fichier.partiel"
+  fin=$(date +%s)
+
+  # Et on verifie qu'il se relit avant de lui donner son nom definitif.
+  if ! docker run --rm -i -v "$DEPOT:/d:ro" --entrypoint pg_restore \
+      "$(compose config --images | grep -i postgis | head -1)" \
+      --list "/d/$(basename "$fichier").partiel" > /dev/null; then
+    echo "le dump ne se relit pas : on le jette." >&2
+    rm -f "$fichier.partiel"
+    exit 1
+  fi
+  mv "$fichier.partiel" "$fichier"
+  octets=$(stat -c %s "$fichier")
+  echo "$(basename "$fichier") : $(numfmt --to=iec "$octets") en $((fin - debut)) s"
+
+  titre "Rotation"
+  # Les hebdomadaires sont celles du dimanche : on les marque plutot que d'en faire
+  # une copie, pour ne pas doubler la place occupee.
+  if [ "$(date -u +%u)" = "7" ]; then
+    ln -sf "$(basename "$fichier")" "$DEPOT/hebdomadaire-$(date -u +%G-W%V)"
+  fi
+  # On garde les N plus recentes, et toutes celles qu'un lien hebdomadaire designe.
+  local gardees
+  gardees=$(mktemp)
+  ls -1t "$DEPOT"/carburant-*.dump 2>/dev/null | head -n "$QUOTIDIENNES" >> "$gardees"
+  ls -1t "$DEPOT"/hebdomadaire-* 2>/dev/null | head -n "$HEBDOMADAIRES" \
+    | while read -r lien; do readlink -f "$lien"; done >> "$gardees"
+  for ancienne in "$DEPOT"/carburant-*.dump; do
+    [ -e "$ancienne" ] || continue
+    if ! grep -qxF "$ancienne" "$gardees" && ! grep -qxF "$(basename "$ancienne")" "$gardees"; then
+      echo "on retire $(basename "$ancienne")"
+      rm -f "$ancienne"
+    fi
+  done
+  rm -f "$gardees"
+  # Les liens hebdomadaires qui ne pointent plus nulle part.
+  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -xtype l -delete
+
+  titre "Ce qui reste"
+  ls -lh "$DEPOT"
+  df -h "$DEPOT"
+}
+
+restaurer_a_blanc() {
+  local derniere temporaire
+  derniere=$(ls -1t "$DEPOT"/carburant-*.dump 2>/dev/null | head -1)
+  if [ -z "$derniere" ]; then
+    echo "aucune sauvegarde a restaurer." >&2
+    exit 1
+  fi
+  temporaire="essai_restauration_$(date -u +%s)"
+
+  titre "Restauration a blanc de $(basename "$derniere")"
+  # Une base **temporaire**, jamais la base de production : une restauration qui
+  # ecrase ce qu'elle est censee proteger est le scenario qu'on veut eviter.
+  compose exec -T db psql -U "$UTILISATEUR" -d postgres -c "CREATE DATABASE $temporaire;"
+  # shellcheck disable=SC2064
+  trap "compose exec -T db psql -U '$UTILISATEUR' -d postgres -c 'DROP DATABASE IF EXISTS $temporaire;' || true" EXIT
+
+  local debut fin
+  debut=$(date +%s)
+  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner --jobs 2 < "$derniere"
+  fin=$(date +%s)
+  echo "restauree en $((fin - debut)) s"
+
+  titre "Ce qu'on retrouve"
+  compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
+    SELECT 'stations' AS table, count(*) FROM marts.dim_station
+    UNION ALL SELECT 'prix', (SELECT sum(greatest(reltuples, 0))::bigint FROM pg_class c
+      JOIN pg_inherits i ON i.inhrelid = c.oid
+      WHERE i.inhparent = 'marts.fact_prix'::regclass)
+    UNION ALL SELECT 'agregats', count(*) FROM marts.agregat_prix_jour
+    UNION ALL SELECT 'executions', count(*) FROM meta.execution_etl;"
+
+  # Une base restauree doit aussi **repondre** : un comptage ne prouve pas que les
+  # index et PostGIS ont suivi.
+  compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
+    SELECT count(*) AS stations_autour_du_prado
+      FROM marts.dim_station
+     WHERE ST_DWithin(geo, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
+}
+
+case "${1:-sauvegarder}" in
+  mesurer) mesurer ;;
+  sauvegarder) sauvegarder ;;
+  restaurer-a-blanc) restaurer_a_blanc ;;
+  *) echo "usage: $0 {mesurer|sauvegarder|restaurer-a-blanc}" >&2; exit 2 ;;
+esac

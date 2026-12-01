@@ -1,0 +1,75 @@
+name: Sauvegarde
+
+# Sauvegarde la base de production, et sait aussi se contenter de mesurer.
+#
+# `mesurer` : aucune ecriture. On veut savoir ce qu'une sauvegarde coute avant de
+# decider d'une rotation -- la base pese 8,5 Go, et la spec prevoit 7 quotidiennes
+# plus 4 hebdomadaires, ce qui ne tient pas forcement sur le disque du VPS.
+#
+# `sauvegarder` : un `pg_dump` au format personnalise, compresse, puis la rotation.
+#
+# `restaurer-a-blanc` : rejoue la derniere sauvegarde dans une base **temporaire**,
+# compte ses lignes, et la supprime. Une sauvegarde qu'on n'a jamais restauree n'est
+# pas une sauvegarde, c'est un fichier.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Ce qu'on fait
+        required: true
+        default: mesurer
+        type: choice
+        options:
+          - mesurer
+          - sauvegarder
+          - restaurer-a-blanc
+  schedule:
+    # Tous les jours a 3 h 41 UTC, loin des collectes du quart d'heure.
+    - cron: '41 3 * * *'
+
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    name: ${{ inputs.action || 'sauvegarder' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Preparer la cle ssh
+        env:
+          CLE: ${{ secrets.VPS_CLE_PRIVEE }}
+          HOTE: ${{ secrets.VPS_HOST }}
+        run: |
+          set -eu
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          {
+            echo 'Host vps-carburant'
+            echo "  HostName $HOTE"
+            echo "  User ${{ secrets.VPS_USER }}"
+            echo '  IdentityFile ~/.ssh/deploiement'
+            echo '  IdentitiesOnly yes'
+            echo '  StrictHostKeyChecking accept-new'
+            echo '  ConnectTimeout 15'
+            echo '  ServerAliveInterval 30'
+            echo '  ServerAliveCountMax 20'
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+      - name: Envoyer le script
+        run: scp infra/scripts/sauvegarder.sh vps-carburant:/tmp/sauvegarder.sh
+
+      - name: Executer
+        run: |
+          ssh vps-carburant "chmod +x /tmp/sauvegarder.sh && \
+            sudo /tmp/sauvegarder.sh ${{ inputs.action || 'sauvegarder' }}"
+
+      - name: Effacer la cle
+        if: always()
+        run: rm -f ~/.ssh/deploiement ~/.ssh/config /tmp/sauvegarder.sh
