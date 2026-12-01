@@ -33,10 +33,11 @@ Trois choses notees en chemin, a reprendre au bon moment :
 - `/v1/anecdotes/du-jour` met **1,1 s** : l'effet du jour de la semaine se recalcule
   sur 7 299 jours a chaque appel. Si l'accueil l'affiche cote serveur, il faut une
   table calculee par l'ETL.
-- **Les trois tests de l'accueil qui saisissent une adresse echouent dans cet
-  environnement** : le conteneur de l'API ne peut pas joindre le geocodeur de l'IGN,
-  le proxy sortant n'ecoutant que sur la boucle locale de l'hote. Ils tournent contre
-  la production a chaque deploiement. Ne pas les desactiver pour faire vert.
+- **Les trois tests de l'accueil qui saisissent une adresse passent de nouveau ici**
+  (01/12) : le geocodeur de l'IGN repond depuis ce conteneur. Ils avaient echoue
+  plusieurs jours durant, le proxy sortant n'ecoutant que sur la boucle locale de
+  l'hote. Si l'echec revient, c'est cette cause-la : ne pas les desactiver pour faire
+  vert, ils tournent contre la production a chaque deploiement.
 
 Rappel pour la reprise : lire `docs/reconnaissance.md` avant de toucher aux seuils, et
 `docs/decisions.md` avant de refaire un choix deja tranche.
@@ -317,6 +318,36 @@ Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-01 — Les deux validations partent, et trois defauts des captures
+  elles-memes.**
+  La serie du Jalon 5 est complete : **165 captures au vert**, zero refus du
+  limiteur de debit, et les trois parcours de saisie d'adresse qui echouaient depuis
+  une semaine passent de nouveau -- le geocodeur de l'IGN repond desormais depuis ce
+  conteneur.
+  **Trois defauts etaient dans l'outillage de capture, pas dans le site.**
+  `sansNavigationFixe()` avait ete ecrit pour la fiche station, recopie pour la
+  planche de style, et **oublie pour l'accueil** : ses deux captures pleine page
+  montraient la barre de recherche collante et la navigation fixe posees au milieu du
+  document, par-dessus la liste des stations. Factorise avec `dossier()`, recopie lui
+  dans huit fichiers, dans `tests/captures/outils.ts`.
+  En le factorisant, un second defaut est apparu : le defaut de `JALON` divergeait
+  entre les fichiers -- J0, J1, J5 -- donc une execution lancee sans la variable
+  dispersait une meme serie dans trois repertoires, en silence. Unifie a `courant/`,
+  ignore par git : un repertoire separe se remarque, un melange non.
+  Et un troisieme, cause par la correction elle-meme : le masque cachait aussi la
+  liste des candidats du geocodeur, qui vit dans la barre collante. Les trois tests
+  de l'accueil ont echoue au premier essai. La capture des suggestions devient une
+  capture d'ecran -- ce qu'un telephone montre de toute facon.
+  **La carte n'avait qu'une maquette, et c'etait la mauvaise.** Elle montrait la
+  feuille depliee, qui occupe 85 dvh : on y consultait la carte par un judas de
+  200 px. L'etat replie, le seul ou la carte occupe l'ecran, est desormais capture la
+  ou le test prouve deja que la feuille se replie.
+  **Le script de compression annoncait un gain faux** : il sommait tous les WebP du
+  repertoire apres coup au lieu des seuls fichiers produits. Sur une relance
+  partielle, cinq PNG compares a la serie entiere donnaient « -186 % de moins ».
+  **Les deux validations de gout sont parties ensemble** : maquettes mobiles de
+  l'accueil et de la carte, et choix de l'objet 3D parmi trois croquis.
 
 - **2026-11-29 (suite) — Jalon 5 : toutes les pages, la PWA, et la composition d'un
   litre.**
