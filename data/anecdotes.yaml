@@ -1,0 +1,135 @@
+# Anecdotes éditoriales du site.
+#
+# **Règle, sans exception** : chaque anecdote porte sa source, et l'extrait de la
+# source qui la justifie, copié mot pour mot. Rien n'est écrit de mémoire. Au moindre
+# doute, la ligne va dans `docs/a-verifier.md` au lieu d'être publiée.
+#
+# `web/app/donnees/anecdotes.ts` est **généré** depuis ce fichier par
+# `make anecdotes` ; un test échoue si les deux divergent.
+#
+# Champs :
+#   id       identifiant stable, sans accent. Sert à choisir l'anecdote du jour.
+#   texte    ce que le site affiche. Phrases courtes, voix active, pas d'emphase.
+#   source   titre exact de la page, URL, date de consultation.
+#   extrait  le passage de la page qui justifie le texte, copié sans le modifier.
+
+- id: declaration-obligatoire
+  texte: >-
+    Les prix de ce site ne sont pas collectés par bonne volonté : une station qui
+    vend plus de 500 m³ de carburant par an doit déclarer ses prix et les tenir à
+    jour, et la répression des fraudes peut l'amender si elle ne le fait pas. C'est
+    pour cela qu'il manque de toutes petites stations, et seulement celles-là.
+  source:
+    titre: Le prix des carburants en cinq questions
+    url: https://www.vie-publique.fr/questions-reponses/286748-le-prix-de-lessence-en-cinq-questions
+    consulte_le: 2026-12-01
+  extrait: >-
+    Tout gérant de point de vente de carburants ayant vendu au moins 500 mètres cubes
+    de carburants SP95, SP98, SP95-E10, gazole, E85, GPLc doit déclarer les prix
+    pratiqués et les mettre à jour (arrêté du 12 décembre 2006 et arrêté du 7 avril
+    2009). Une amende est prévue en cas de non respect de cette obligation, contrôlée
+    par les services départementaux de la répression des fraudes (DGCCRF).
+
+- id: taxes-soixante-pour-cent
+  texte: >-
+    Près de 60 % de ce que vous payez à la pompe est de l'impôt. L'accise sur les
+    énergies — l'ancienne TICPE — pèse à elle seule environ 36 % du prix du gazole et
+    39 % de celui du SP95.
+  source:
+    titre: Le prix des carburants en cinq questions
+    url: https://www.vie-publique.fr/questions-reponses/286748-le-prix-de-lessence-en-cinq-questions
+    consulte_le: 2026-12-01
+  extrait: >-
+    Les taxes représentent près de 60% du prix à la consommation. […] l'accise sur
+    les énergies ou sur les carburants (ancienne taxe intérieure de consommation sur
+    les produits énergétiques-TICPE), représente environ 36% du prix à la pompe du
+    gazole et 39% de celui du Sans plomb (SP95).
+
+- id: accise-au-litre
+  texte: >-
+    L'accise ne suit pas le prix du pétrole : c'est un montant fixe par litre, voté
+    chaque année dans la loi de finances. Quand le baril s'envole, la part de l'État
+    ne bouge pas d'un centime — c'est la TVA, elle, qui suit.
+  source:
+    titre: Que sont les droits d'accises sur les énergies et la TICPE ?
+    url: https://www.vie-publique.fr/fiches/21886-quest-ce-que-la-ticpe
+    consulte_le: 2026-12-01
+  extrait: >-
+    La taxe est calculée proportionnellement au poids ou au volume du produit
+    énergétique au moment de sa mise en circulation. Elle n'est pas calculée sur le
+    prix de vente. Son montant est fixe pour chaque litre vendu mais il est variable
+    selon la région (Ile-de-France, Corse, autres régions). […] Son taux est voté par
+    le Parlement dans la loi de finances.
+
+- id: tva-sur-la-taxe
+  texte: >-
+    La TVA à 20 % s'applique sur le prix accise comprise, pas sur le carburant seul.
+    Vous payez donc une taxe sur une taxe — et c'est pour cela que la décomposition
+    d'un litre ne se calcule pas en appliquant 20 % au prix hors taxes.
+  source:
+    titre: Que sont les droits d'accises sur les énergies et la TICPE ?
+    url: https://www.vie-publique.fr/fiches/21886-quest-ce-que-la-ticpe
+    consulte_le: 2026-12-01
+  extrait: >-
+    la taxe sur la valeur ajoutée (TVA) de 20% s'applique sur la somme globale, TICPE
+    comprise
+
+- id: pas-le-meme-litre-partout
+  texte: >-
+    Le même litre n'est pas taxé pareil partout. L'accise varie selon la région —
+    Île-de-France, Corse, le reste — et les conseils régionaux peuvent majorer, dans
+    une limite, le tarif voté par le Parlement.
+  source:
+    titre: Que sont les droits d'accises sur les énergies et la TICPE ?
+    url: https://www.vie-publique.fr/fiches/21886-quest-ce-que-la-ticpe
+    consulte_le: 2026-12-01
+  extrait: >-
+    Son montant est fixe pour chaque litre vendu mais il est variable selon la région
+    (Ile-de-France, Corse, autres régions). […] Les conseils régionaux peuvent
+    majorer, dans une certaine limite, le taux voté par le Parlement.
+
+- id: ticpe-renommee
+  texte: >-
+    La TICPE n'existe plus sous ce nom. Une ordonnance du 22 décembre 2021 a renommé
+    les taxes intérieures de consommation : on dit désormais « accise sur les
+    énergies ». Le sigle, lui, a la vie dure.
+  source:
+    titre: Que sont les droits d'accises sur les énergies et la TICPE ?
+    url: https://www.vie-publique.fr/fiches/21886-quest-ce-que-la-ticpe
+    consulte_le: 2026-12-01
+  extrait: >-
+    Une ordonnance du 22 décembre 2021 a renommé les anciennes taxes intérieures de
+    consommation. L'accise sur les énergies est divisée en cinq fractions
+
+- id: le-prix-fait-lever-le-pied
+  texte: >-
+    Les prix font vraiment lever le pied. Selon l'Insee, 1 % de hausse réduit les
+    volumes achetés de 0,21 % à 0,40 % à court terme — et l'effet est trois fois plus
+    fort chez les petits rouleurs que chez les gros.
+  source:
+    titre: Le prix des carburants en cinq questions
+    url: https://www.vie-publique.fr/questions-reponses/286748-le-prix-de-lessence-en-cinq-questions
+    consulte_le: 2026-12-01
+  extrait: >-
+    Une étude de l'Institut national de la statistique et des études économiques
+    (Insee) réalisée entre septembre 2021 et janvier 2023 […] révèle que, si les prix
+    augmentent de 1%, les volumes de carburant achetés par les automobilistes
+    diminuent à court terme, de 0,21% à 0,40%. L'effet prix est trois fois plus fort
+    pour les "petits rouleurs" que pour les "gros rouleurs"
+
+- id: e10-contre-sp95
+  texte: >-
+    Ce que contient le réservoir est fixé par arrêté. Le SP95 et le SP98 montent à
+    5 % d'éthanol, le SP95-E10 à 10 %, et le superéthanol E85 est réservé aux
+    véhicules faits pour lui. Le GPLc, en France, est surtout du propane.
+  source:
+    titre: Le prix des carburants en cinq questions
+    url: https://www.vie-publique.fr/questions-reponses/286748-le-prix-de-lessence-en-cinq-questions
+    consulte_le: 2026-12-01
+  extrait: >-
+    Les carburants routiers autorisés en France sont listés dans l'arrêté du
+    19 janvier 2016 : supercarburants SP95 et SP98 : jusqu'à 5% en volume d'éthanol
+    ou 15% en volume d'ETBE […] SP95-E10 : jusqu'à 10% en volume d'éthanol ou 22% en
+    volume d'ETBE […] superéthanol E85 : carburant destiné à des véhicules dédiés
+    […] GPLc (carburant) : mélange de butane et de propane (en France : majorité de
+    propane).

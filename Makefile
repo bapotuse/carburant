@@ -14,7 +14,7 @@ PNPM := cd web && pnpm
 JALON ?= J0
 
 .PHONY: aide up build down logs migrate etl test check captures deploy \
-        lint format typage test-python test-front openapi client-api purger captures-brutes
+        lint format typage test-python test-front openapi client-api anecdotes purger captures-brutes
 
 aide: ## Liste les commandes disponibles
 	@grep -hE '^[a-z][a-zA-Z0-9_-]*:.*##' $(MAKEFILE_LIST) \
@@ -107,6 +107,9 @@ openapi: ## Ecrit le schema OpenAPI dans web/openapi.json
 
 client-api: openapi ## Regenere le client TypeScript depuis l'OpenAPI
 	$(PNPM) generer-client
+
+anecdotes: ## Regenere web/app/donnees/anecdotes.ts depuis data/anecdotes.yaml
+	$(UV) python infra/scripts/generer_anecdotes.py
 
 # ----------------------------------------------------------------- deploiement
 deploy: ## Deploie sur le VPS (images GHCR, migrations, smoke test)

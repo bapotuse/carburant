@@ -1,30 +1,23 @@
 # Avancement
 
 ## Prochaine action
-**Le Jalon 5 attend Baptiste.** Toutes les pages existent, la revue de design est
-passee et ses ecarts bloquants sont corriges. Deux validations de gout partent
-ensemble : les **maquettes mobiles** et le choix de l'**objet 3D**.
+**Les deux validations de gout sont tranchees** (01/12) : la carte s'ouvre **sur la
+liste** (option A) et l'objet 3D est la **jauge E -> F** (R1). Les deux sont faits.
 
-Ce qui reste ensuite, sans lui :
+Ce qui reste du Jalon 5 :
 
-1. Lancer `etl fiscalite` **sur le VPS** (workflow « Composition du prix ») : la page
-   `/comprendre-le-prix` affiche « pas disponible » tant que la commande n'a pas
-   tourne, parce que `energy.ec.europa.eu` n'est pas joignable d'ici.
-2. L'objet 3D retenu, avec ses replis statiques.
-3. Les anecdotes **editoriales** -- `data/anecdotes.yaml` est toujours vide, et rien
-   ne se publie sans source.
-4. La jauge d'autonomie, a brancher sur la carte.
+1. **Les anecdotes editoriales** -- `data/anecdotes.yaml` est toujours vide. Chaque
+   fait doit porter sa source et le passage qui le justifie ; rien ne se publie sans.
+2. **Les details « univers carburant »**.
+3. **Relancer `etl fiscalite` sur le VPS** une fois le deploiement du 01/12 passe. Le
+   lecteur du bulletin a ete corrige -- il lisait ces feuilles comme « un pays par
+   ligne » alors que ce sont des historiques groupes par pays -- et le GPL n'y a
+   aucun tarif d'accise francais publie, donc il ne sera pas decompose.
 
-La **jauge d'autonomie** reste a brancher sur la carte : le composant existe depuis le
-Jalon 0, l'API a `/v1/stations/meilleure`.
-
-Le lien vers la fiche d'une station **est** desormais dans les reponses MCP
-(`fiche`), derive de l'adresse de l'API : le site et l'API partagent le domaine
-derriere Caddy.
-
-**A reprendre aussi** : les resumes et descriptions OpenAPI, et les descriptions
-d'outils du serveur MCP, sont encore sans accents. Les textes que le **site** affiche
-tels quels, eux, ont ete corriges le 29/11.
+**Fait le 01/12** : la jauge d'autonomie est branchee sur la carte (`/v1/stations/
+meilleure`, classement par cout reel, hypotheses affichees), le cadran 3D est pose
+par-dessus avec le cadran SVG pour repli, et les textes de l'OpenAPI et des six outils
+MCP portent enfin leurs accents.
 
 Avant d'ecrire du Vue : relire `docs/specs/web.md` et `docs/anti-patterns-ia.md`.
 

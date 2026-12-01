@@ -7,4 +7,7 @@ openapi.json
 # recoloration deviendrait illisible.
 public/carte/
 app/api/genere/
+# Anecdotes produites par infra/scripts/generer_anecdotes.py, depuis
+# data/anecdotes.yaml. Meme raison : la sortie du script est la verite.
+app/donnees/
 pnpm-lock.yaml

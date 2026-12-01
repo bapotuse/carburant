@@ -130,6 +130,30 @@ test("l'accueil en thème sombre", async ({ page }, infos) => {
   })
 })
 
+test("l'anecdote du jour porte sa source, et la même pour tout le monde", async ({ page }) => {
+  // **Le fait et sa source voyagent ensemble.** `CLAUDE.md` interdit de publier un
+  // fait éditorial sans sa source ; ce test l'exige sur la page rendue, pas
+  // seulement dans le fichier de données.
+  await page.goto('/')
+  const anecdote = page.locator('.anecdote')
+  await expect(anecdote).toBeVisible()
+  const texte = (await anecdote.locator('.anecdote__texte').innerText()).trim()
+  expect(texte.length).toBeGreaterThan(80)
+
+  const lien = anecdote.locator('.anecdote__source a')
+  await expect(lien).toHaveAttribute('href', /^https:\/\//)
+  await expect(lien).not.toHaveText('')
+
+  // **Le même texte au serveur et au navigateur.** Un tirage au hasard afficherait
+  // une anecdote dans le HTML rendu et une autre après hydratation : le test
+  // surveille la console, où Vue le signalerait.
+  const plaintes: string[] = []
+  page.on('console', (m) => m.type() === 'error' && plaintes.push(m.text()))
+  await page.reload()
+  await expect(anecdote.locator('.anecdote__texte')).toHaveText(texte)
+  expect(plaintes, plaintes.join('\n')).toEqual([])
+})
+
 test('aucune cible interactive sous 44 px sur l’accueil', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)

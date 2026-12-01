@@ -110,6 +110,8 @@ useHead({
 
         <ChiffresDuJour />
 
+        <AnecdoteDuJour />
+
         <PiedDePage />
       </section>
 
