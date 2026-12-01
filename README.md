@@ -3,10 +3,24 @@
 Prix des carburants en France : un pipeline qui les collecte et les historise, une API
 publique, un site pensé pour le téléphone, et un serveur MCP pour les assistants.
 
-> **État : Jalon 0 — socle.** Le socle technique est en place et vérifié ; l'ETL,
-> l'API et le site ne servent encore aucune donnée réelle. Rien n'est présenté ici
-> comme fonctionnel qui ne l'est pas. Avancement détaillé :
-> [`docs/avancement.md`](docs/avancement.md).
+**[Le site est en ligne](https://carburant.144-24-195-97.sslip.io)** — et le
+connecteur MCP aussi, sur `/mcp`.
+
+> **État : Jalons 0 à 5 terminés, Jalon 6 en cours.** Le site, l'API et le serveur
+> MCP servent de vraies données, collectées toutes les quinze minutes. Reste la
+> production au long cours : sauvegardes, alertes, documentation d'entretien.
+> Avancement détaillé : [`docs/avancement.md`](docs/avancement.md).
+
+Les chiffres réels, mesurés sur le serveur et non estimés :
+
+| | |
+|---|---|
+| Changements de prix en base | **64 062 124**, du 01/01/2007 au 26/11/2026 |
+| Stations suivies | **9 825**, dont 99,4 % avec leur enseigne |
+| Taille de la base | 8 477 Mo, 242 partitions mensuelles |
+| `p95` de `/v1/stations/proches` | **33,5 ms** sur le VPS, pour un budget de 300 ms |
+| Lighthouse mobile | ≥ 90 dans les quatre catégories, sur chaque page |
+| Tests | 324 Python, 160 front, 216 parcours Playwright sur trois appareils |
 
 ## Ce que ça fait
 
@@ -97,6 +111,37 @@ Le site répond sur <http://localhost:3000>, la documentation de l'API sur
 | `make check` | lint, formatage, typage et tests, des deux côtés |
 | `make captures` | produit les captures mobiles dans `docs/captures/` |
 | `make deploy` | déploie sur le VPS |
+| `make anecdotes` | régénère les anecdotes éditoriales depuis `data/anecdotes.yaml` |
+| `cd web && pnpm lighthouse` | mesure Lighthouse sur le site construit |
+| `cd web && pnpm budget` | le JS bloquant, page par page |
+
+### Interroger le service depuis un assistant
+
+Le serveur MCP est en ligne, et il parle à l'API publique — jamais à la base :
+
+```bash
+npx @modelcontextprotocol/inspector --cli   https://carburant.144-24-195-97.sslip.io/mcp --method tools/list
+```
+
+En local, depuis le dépôt, sans rien installer :
+
+```bash
+uvx --from git+https://github.com/bapotuse/carburant#subdirectory=mcp prix-carburant-mcp
+```
+
+## À quoi ça ressemble
+
+Captures réelles, produites par Playwright contre la vraie API et la vraie base —
+jamais des maquettes. La série complète, trois appareils × deux thèmes, est dans
+[`docs/captures/J5/`](docs/captures/J5/).
+
+| L'accueil | Les résultats | La carte |
+|---|---|---|
+| ![L'accueil sur iPhone SE](docs/captures/J5/accueil-clair-iphone-se.webp) | ![Les stations triées par prix](docs/captures/J5/accueil-resultats-iphone-se.webp) | ![La carte, feuille repliée](docs/captures/J5/carte-repliee-iphone-se.webp) |
+
+| L'autonomie | La fiche station | En thème sombre |
+|---|---|---|
+| ![Le cadran d'autonomie en volume](docs/captures/J5/carte-autonomie-iphone-se.webp) | ![La fiche d'une station](docs/captures/J5/fiche-iphone-se.webp) | ![La carte en thème sombre](docs/captures/J5/carte-sombre-iphone-se.webp) |
 
 ## Choix techniques et compromis
 
@@ -122,7 +167,24 @@ Chaque décision est datée et justifiée dans
   défaut, pas de Nuxt UI : ce sont les premières sources de l'air « généré ». La CI
   vérifie à chaque exécution qu'aucune n'est entrée dans l'arbre de dépendances.
 - **La 3D est en dernière position.** Dès qu'elle menace « trouver une station vite,
-  d'une main » ou la performance mobile, c'est elle qu'on allège.
+  d'une main » ou la performance mobile, c'est elle qu'on allège. Le seul objet 3D du
+  site — un cadran d'autonomie — a pour **repli le cadran SVG qui existait déjà** :
+  plus léger qu'une image rendue, annoncé par les lecteurs d'écran, et il suit la
+  valeur saisie. `three` n'est téléchargé que si WebGL répond, que le mouvement
+  réduit n'est pas demandé, que l'économie de données est éteinte et que l'appareil
+  n'est pas modeste.
+- **`/v1/meta` ne compte pas ses lignes.** Un `count(*)` sur `marts.fact_prix` était
+  inoffensif sur 33 000 lignes et a mis le site hors ligne sur 64 millions : cette
+  route est la sonde de vivacité du conteneur, avec quatre secondes de budget. Elle
+  lit désormais l'estimation du planificateur — 12,7 ms au lieu de 3,96 s — et le
+  champ s'appelle `prix_connus_environ`, pour que personne ne le présente comme exact.
+- **Une anecdote sous son seuil n'est pas approximée.** Elle sort dans
+  `indisponibles`, avec sa raison et sa mesure. Et le jour de la semaine le moins
+  cher se calcule **tendance de fond retirée** : le gazole est passé de 1,07 € à
+  1,86 € en vingt ans, et une moyenne brute mesurerait cette hausse, pas le jour.
+- **Aucun fait éditorial sans sa source.** `data/anecdotes.yaml` garde, pour chaque
+  anecdote, le titre de la page, son URL, la date de consultation **et l'extrait qui
+  la justifie**. Sept tests refusent de publier ce qui manque à l'appel.
 
 ## Documentation
 
