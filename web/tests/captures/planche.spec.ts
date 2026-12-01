@@ -39,10 +39,27 @@ test('accueil', async ({ page }, infos) => {
   for (const theme of THEMES) {
     await page.goto('/')
     await page.emulateMedia({ colorScheme: theme === 'sombre' ? 'dark' : 'light' })
+    // Les chiffres du jour arrivent apres la page, cote client : `/v1/anecdotes`
+    // met une seconde, et l'attendre pendant le rendu serveur retarderait le champ
+    // d'adresse. Sans cette attente la capture les manque une fois sur deux.
+    await expect(page.locator('.chiffres')).toBeVisible({ timeout: 25_000 })
+    await expect(page.locator('.chiffres__liste li').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
+    // **Pas `fullPage`.** La barre de recherche est collante et la navigation est
+    // fixe : sur une capture pleine page, elles se posent au milieu du document et
+    // recouvrent le texte. La capture montrait une maquette que personne ne verra
+    // jamais. On photographie donc l'ecran, comme un telephone le montre.
     await page.screenshot({
       path: join(await dossier(), `accueil-${theme}-${infos.project.name}.png`),
-      fullPage: true,
+      fullPage: false,
+    })
+
+    // Puis les chiffres du jour, qui sont sous la ligne de flottaison.
+    await page.locator('.chiffres').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(150)
+    await page.screenshot({
+      path: join(await dossier(), `accueil-chiffres-${theme}-${infos.project.name}.png`),
+      fullPage: false,
     })
   }
 })

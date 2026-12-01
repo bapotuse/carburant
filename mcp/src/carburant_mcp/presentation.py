@@ -50,6 +50,29 @@ def _itineraires(latitude: float, longitude: float) -> dict[str, str]:
     }
 
 
+def lire_enseigne(brute: object) -> str | None:
+    """Le nom de l'enseigne, quand l'API en connait une.
+
+    `/v1/stations/proches` rend un **objet** -- nom, provenance, score, identifiant
+    OpenStreetMap -- et non une chaine. Le lire comme une chaine faisait echouer
+    l'outil en production, mais seulement pour les stations dont l'enseigne est
+    connue : en developpement la base n'en a aucune, et les bouchons des tests
+    ecrivaient « TotalEnergies » tout court. Une forme devinee se met d'accord avec
+    le code qui la consomme et ne prouve rien.
+
+    On accepte encore une chaine : si l'API revenait en arriere, l'outil continuerait
+    de repondre plutot que de tomber.
+    """
+    if brute is None:
+        return None
+    if isinstance(brute, str):
+        return brute or None
+    if isinstance(brute, dict):
+        nom = brute.get("nom")
+        return str(nom) if nom else None
+    return None
+
+
 class StationLisible(BaseModel):
     """Une station telle qu'on la restitue : chiffres bruts et formules françaises."""
 
@@ -125,7 +148,7 @@ def lire_station(
     valeur = float(prix["prix_eur_l"])
     return StationLisible(
         id=int(station["id"]),
-        enseigne=station.get("enseigne"),
+        enseigne=lire_enseigne(station.get("enseigne")),
         adresse=station.get("adresse"),
         ville=station.get("ville"),
         code_postal=station.get("cp"),

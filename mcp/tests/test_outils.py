@@ -251,7 +251,15 @@ async def test_prix_station_par_identifiant_ne_cache_rien(api: Fabrique, ouvrir:
     """Une fiche montre les prix perimes et les ruptures, contrairement a une recherche."""
     fiche = {
         "id": 13008003,
-        "enseigne": "TotalEnergies",
+        # La forme reelle de l'API : un objet, pas une chaine. Ecrire
+        # « TotalEnergies » tout court a laisse passer un defaut jusqu'en
+        # production -- l'outil tombait des qu'une enseigne etait connue.
+        "enseigne": {
+            "nom": "TotalEnergies",
+            "source": "ref",
+            "score": 1.0,
+            "osm": "node/1577468488",
+        },
         "adresse": "32 BOULEVARD SCHLOESING",
         "ville": "Marseille",
         "cp": "13008",
@@ -516,7 +524,15 @@ async def test_un_identifiant_de_station_passe_en_nombre_est_accepte(
     """
     fiche = {
         "id": 13008003,
-        "enseigne": "TotalEnergies",
+        # La forme reelle de l'API : un objet, pas une chaine. Ecrire
+        # « TotalEnergies » tout court a laisse passer un defaut jusqu'en
+        # production -- l'outil tombait des qu'une enseigne etait connue.
+        "enseigne": {
+            "nom": "TotalEnergies",
+            "source": "ref",
+            "score": 1.0,
+            "osm": "node/1577468488",
+        },
         "adresse": "32 BOULEVARD SCHLOESING",
         "ville": "Marseille",
         "cp": "13008",

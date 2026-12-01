@@ -1,14 +1,25 @@
 # Avancement
 
 ## Prochaine action
-**Le Jalon 5 continue.** La fiche station et la **carte** sont faites et verifiees.
-La suite : la navigation du site (il n'y en a aucune -- on arrive sur `/carte` sans
-moyen de revenir), puis les pages restantes (tendances, empreinte, comprendre le prix,
-a propos, 404, erreur, hors ligne), puis les maquettes mobiles de l'accueil et de la
-carte a soumettre a Baptiste -- c'est la validation de gout du jalon.
+**Le Jalon 5 continue. Toutes les pages existent.** Reste, dans l'ordre :
+
+1. **Soumettre a Baptiste les maquettes mobiles** de l'accueil et de la carte --
+   c'est la validation de gout du jalon. Les captures sont pretes dans
+   `docs/captures/J5/`.
+2. Lancer `etl fiscalite` **sur le VPS** (workflow « Composition du prix ») : la page
+   `/comprendre-le-prix` affiche « pas disponible » tant que la commande n'a pas
+   tourne, parce que `energy.ec.europa.eu` n'est pas joignable d'ici.
+3. Les details « univers carburant », la 3D (validation de gout), et les anecdotes
+   **editoriales** -- `data/anecdotes.yaml` est toujours vide, et rien ne se publie
+   sans source.
+4. La revue `revue-design`, avant la validation.
 
 La **jauge d'autonomie** reste a brancher sur la carte : le composant existe depuis le
 Jalon 0, l'API a `/v1/stations/meilleure`.
+
+**A reprendre aussi** : les resumes et descriptions OpenAPI, et les descriptions
+d'outils du serveur MCP, sont encore sans accents. Les textes que le **site** affiche
+tels quels, eux, ont ete corriges le 29/11.
 
 Avant d'ecrire du Vue : relire `docs/specs/web.md` et `docs/anti-patterns-ia.md`.
 
@@ -259,20 +270,33 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
 
 ### J5 — Site complet
 - [ ] 🎨 **[VALIDATION]** Maquettes mobiles de l'accueil et de la carte (captures)
-- [ ] Pages : ~~carte avec bottom sheet~~, ~~fiche station~~, tendances, empreinte carbone, comprendre le prix, à propos, 404, erreur, hors ligne
-  - [x] **Fiche station** — 28/11/2026, `/station/{id}` : prix par carburant en totem
-        avec leur date, historique en courbe SVG sans librairie, services, horaires,
-        trois liens d'itinéraire. Captures dans `docs/captures/J5/`.
-  - [x] **Carte** — 29/11/2026, `/carte` : MapLibre en couche de cercles colorés par
-        le prix, feuille glissante repliable au clic, au clavier et par Échap, style
-        recoloré à la palette **en clair et en sombre**, panneau fixe au-delà de
-        60rem. Fonctionne sans WebGL, un test le vérifie. Captures dans
-        `docs/captures/J5/`.
+- [x] **Toutes les pages** — 29/11/2026. Captures dans `docs/captures/J5/`.
+  - [x] **Fiche station** — `/station/{id}` : prix par carburant en totem avec leur
+        date, historique en courbe SVG sans librairie, services, horaires, trois
+        liens d'itinéraire.
+  - [x] **Carte** — `/carte` : MapLibre en couche de cercles colorés par le prix,
+        feuille glissante repliable au clic, au clavier et par Échap, style recoloré
+        à la palette **en clair et en sombre**, panneau fixe au-delà de 60rem.
+        Fonctionne sans WebGL, un test le vérifie.
+  - [x] **Navigation basse** — quatre mots, pas de pictogrammes, hauteur réservée
+        par un token pour que les barres collantes s'appuient dessus.
+  - [x] **Tendances** — `/tendances` : série journalière par carburant, période et
+        découpage (France, autoroute, hors autoroute, **département**, liste servie
+        par la nouvelle route `/v1/departements`).
+  - [x] **Empreinte carbone** — `/empreinte` : le chiffre d'un plein, les six
+        carburants comparés, et la provenance complète du facteur ADEME.
+  - [x] **Comprendre le prix** — `/comprendre-le-prix` : produit, accise, TVA, à
+        partir du bulletin pétrolier de la Commission européenne.
+  - [x] **Méthodologie** — `/a-propos` : sources et licences lues dans `/v1/meta`,
+        et **six limites** écrites noir sur blanc.
+  - [x] **404, erreur, hors ligne** — `app/error.vue` et `/hors-ligne`.
 - [ ] Détails « univers carburant » retenus
 - [ ] [VALIDATION] Objets 3D (descriptions ou croquis, puis prototype de l'objet retenu)
 - [ ] 3D avec replis statiques
-- [ ] PWA et mode hors ligne
-- [ ] Anecdotes calculées et éditoriales sourcées
+- [x] **PWA et mode hors ligne** — 29/11/2026, manifeste, icônes produites par
+      script, service worker écrit à la main. Aucune réponse d'API en cache.
+- [x] **Anecdotes calculées** — 29/11/2026, les chiffres du jour sur l'accueil,
+      chargés après la page. *Les anecdotes **éditoriales** restent à sourcer.*
 - [ ] Revue `revue-design` sans écart bloquant
 
 Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; aucune violation axe ; parcours Playwright principaux verts sur iPhone SE, Pixel 7 et bureau ; captures dans `docs/captures/J5/`.
@@ -286,6 +310,59 @@ Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-11-29 (suite) — Jalon 5 : toutes les pages, la PWA, et la composition d'un
+  litre.**
+  **Navigation basse** (quatre mots, pas de pictogrammes), **tendances**,
+  **empreinte carbone**, **methodologie**, **comprendre le prix**, **404 / erreur /
+  hors ligne**, et les **chiffres du jour** sur l'accueil.
+  **Une route d'API en plus**, `/v1/departements` : la page des tendances propose un
+  decoupage par departement, et la liste est **lue dans les stations** plutot que
+  recopiee a la main. Une table de 101 lignes divergerait du jour ou le flux
+  changerait, et proposerait un decoupage sans donnee derriere -- ou en cacherait un.
+  **« Comprendre le prix » a demande une source, et c'est la partie interessante.**
+  Il faut quatre chiffres pour decomposer un litre : prix TTC, prix hors taxes, taux
+  de TVA, tarif d'accise. Legifrance porte le tarif mais repond **403 aux robots** --
+  verifie depuis un runner GitHub, donc ce n'est pas la politique reseau de
+  l'environnement. Le **bulletin petrolier hebdomadaire de la Commission europeenne**
+  porte les quatre, par Etat membre, dans un seul classeur de sept feuilles.
+  `etl fiscalite` le telecharge, en tire la France et historise une ligne par
+  semaine. Le lecteur de `.xlsx` tient dans la bibliotheque standard : un xlsx est un
+  zip de XML. Les colonnes sont retrouvees **par leur nom**, parce que certains pays
+  ont une colonne de taux de change en plus qui decale tout ce qui suit.
+  Deux pieges d'arithmetique, verrouilles par des tests : la **TVA porte sur le prix
+  accise comprise** (l'appliquer au prix hors taxes coute douze centimes sur un gazole
+  a 1,75 EUR), et les prix du bulletin sont **pour 1 000 litres** -- un oubli de
+  division donnerait un gazole a 1 750 EUR le litre, ce qu'aucun test de forme ne
+  verrait. Et un garde-fou : la part « produit » est obtenue par difference pour que
+  les trois parts retombent exactement sur le prix affiche, puis **comparee** au prix
+  hors taxes publie ; au-dela d'un centime d'ecart, l'ETL refuse de charger.
+  **La PWA est ecrite a la main**, soixante lignes contre une dependance et un
+  generateur. Le cache ne contient **aucune reponse d'API** : les pages etant rendues
+  cote serveur, une page en cache porte ses prix *et leurs dates*. Deux defauts
+  trouves en coupant le reseau pour de vrai -- la page hors ligne restait **blanche**
+  faute de ses propres modules (`NUXT_E1005`), et `caches.match` ne retrouvait rien
+  parce que Nitro repond avec un en-tete `Vary`.
+  **Un defaut d'hydratation sur les trois pages de contenu**, attrape par le test qui
+  surveille la console : le message d'erreur etait pose dans un `ref` depuis le
+  gestionnaire de `useAsyncData`, et seul ce que le gestionnaire **renvoie** voyage du
+  serveur au navigateur. La page rendue disait « indisponible », le navigateur
+  affichait autre chose.
+  **Le lien d'evitement ne menait nulle part** sur la carte et la fiche : ni l'une ni
+  l'autre n'avait de repere `main`. Un test parcourt desormais chaque page et active
+  vraiment le lien au clavier.
+  **Le budget JS de la CI mesurait la mauvaise chose.** Il additionnait tout
+  `.output/public/_nuxt` et est passe de 78 a **557 Ko** le jour ou la carte est
+  arrivee, sans que l'accueil ait grossi d'un octet : MapLibre ne part qu'a
+  l'ouverture de la carte. Il mesure maintenant **page par page**, sur le site rendu :
+  accueil **88 Ko** pour 100, tendances 86, empreinte 84, composition 84, et la carte
+  538 Ko, assumes et affiches sans plafond.
+  **Le controle du connecteur MCP a echoue une fois sans rien dire** : le SDK efface a
+  dessein le message des exceptions inattendues. Le job affiche desormais les journaux
+  du conteneur en cas d'echec. La cause n'est pas encore connue.
+  Deux captures d'accueil au lieu d'une : la pleine page posait la barre collante et
+  la navigation fixe **au milieu du document**, par-dessus le texte -- une maquette
+  que personne ne verra jamais.
 
 - **2026-11-29 — Jalon 5 : la carte, et quatre defauts vus sur les captures.**
   `/carte` : MapLibre en **couche GeoJSON** et non en marqueurs -- cinquante marqueurs

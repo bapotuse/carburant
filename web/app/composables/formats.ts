@@ -98,6 +98,19 @@ export function entier(valeur: number): string {
   return normaliserEspaces(nombreFr({ maximumFractionDigits: 0 }).format(valeur))
 }
 
+/**
+ * Le nom d'un jour de la semaine, au format ISO : 1 = lundi, 7 = dimanche.
+ *
+ * C'est la convention de `extract(isodow …)` de PostgreSQL, que l'API renvoie telle
+ * quelle. Celle de JavaScript est différente — `Date.getDay()` met dimanche à 0 —,
+ * et confondre les deux décale tout d'un jour sans que rien ne plante.
+ */
+const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const
+
+export function jourSemaine(isodow: number): string {
+  return JOURS[isodow - 1] ?? String(isodow)
+}
+
 /** Une date courte, en heure de Paris. @example '23 nov.' */
 export function dateCourte(instant: Date): string {
   const texte = new Intl.DateTimeFormat('fr-FR', {

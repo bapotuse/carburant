@@ -109,6 +109,10 @@ useHead({
           Chaque prix est affiché avec sa date de mise à jour. Un prix de plus d'un mois n'apparaît
           pas dans les résultats.
         </p>
+
+        <ChiffresDuJour />
+
+        <PiedDePage />
       </section>
 
       <!-- Chargement : un squelette à la forme du contenu attendu, pas un spinner. -->

@@ -7,6 +7,7 @@ import {
   dateEtHeure,
   distanceKm,
   entier,
+  jourSemaine,
   euros,
   litres,
   nombre,
@@ -130,5 +131,19 @@ describe('nombre', () => {
     expect(nombre(155, 1)).toBe('155,0')
     expect(nombre(1.5, 0)).toBe('2')
     expect(nombre(3.1, 2)).toBe('3,10')
+  })
+})
+
+describe('jourSemaine', () => {
+  it('suit la convention ISO de PostgreSQL, pas celle de JavaScript', () => {
+    // `extract(isodow …)` : 1 = lundi, 7 = dimanche. `Date.getDay()` met dimanche à
+    // 0 : confondre les deux décale tout d'un jour sans rien casser.
+    expect(jourSemaine(1)).toBe('lundi')
+    expect(jourSemaine(7)).toBe('dimanche')
+  })
+
+  it('rend le nombre tel quel si la valeur sort des bornes', () => {
+    expect(jourSemaine(0)).toBe('0')
+    expect(jourSemaine(8)).toBe('8')
   })
 })

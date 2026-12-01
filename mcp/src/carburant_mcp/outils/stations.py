@@ -20,7 +20,13 @@ from carburant_mcp.client import ClientCarburant
 from carburant_mcp.erreurs import relayer
 from carburant_mcp.formats import euros, pluriel
 from carburant_mcp.lieux import geocoder
-from carburant_mcp.presentation import StationLisible, decrire, lire_station, nommer
+from carburant_mcp.presentation import (
+    StationLisible,
+    decrire,
+    lire_enseigne,
+    lire_station,
+    nommer,
+)
 
 LECTURE_SEULE = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 """Ces outils lisent une API publique et ne modifient rien.
@@ -377,7 +383,10 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
                 lisible["maj_affichee"] = vue.maj_affichee
             prix.append(lisible)
 
-        nom = fiche.get("enseigne") or fiche.get("adresse") or f"station {fiche['id']}"
+        # `enseigne` est un **objet** dans la reponse de l'API, pas une chaine :
+        # le lire tel quel donnait « {'nom': 'TotalEnergies', ...} » dans le titre.
+        enseigne = lire_enseigne(fiche.get("enseigne"))
+        nom = enseigne or fiche.get("adresse") or f"station {fiche['id']}"
         lignes = []
         for entree in prix:
             if entree.get("rupture"):
@@ -397,7 +406,7 @@ def enregistrer(serveur: MCPServer[Any], client: ClientCarburant) -> None:
 
         return ReponsePrixStation(
             id=int(fiche["id"]),
-            enseigne=fiche.get("enseigne"),
+            enseigne=enseigne,
             adresse=fiche.get("adresse"),
             ville=fiche.get("ville"),
             code_postal=fiche.get("cp"),

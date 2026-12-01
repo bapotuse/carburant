@@ -34,6 +34,9 @@ export type Tendance =
   Chemins['/v1/tendances']['get']['responses']['200']['content']['application/json']
 export type PointTendance = NonNullable<Tendance['points']>[number]
 
+export type Anecdotes =
+  Chemins['/v1/anecdotes/du-jour']['get']['responses']['200']['content']['application/json']
+
 export type Composition =
   Chemins['/v1/composition-prix']['get']['responses']['200']['content']['application/json']
 export type CompositionCarburant = NonNullable<Composition['compositions']>[number]
@@ -204,6 +207,17 @@ export function empreinteComparaison(litres: number): Promise<Comparaison> {
 /** Les departements sur lesquels une serie peut porter, lus dans les stations. */
 export function departements(): Promise<Departements> {
   return appeler<Departements>('/v1/departements', {})
+}
+
+/**
+ * Les chiffres du jour : écart entre stations, département le moins cher, surcoût
+ * autoroute, jour de la semaine le moins cher.
+ *
+ * Une anecdote sous son seuil n'est pas approximée : elle sort dans `indisponibles`
+ * avec sa raison. L'appelant doit donc tester chaque champ, pas la réponse.
+ */
+export function anecdotes(carburant = 'gazole'): Promise<Anecdotes> {
+  return appeler<Anecdotes>('/v1/anecdotes/du-jour', { carburant })
 }
 
 /** La composition d'un litre : produit, accise, TVA. Hebdomadaire. */
