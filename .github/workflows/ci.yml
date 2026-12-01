@@ -187,6 +187,15 @@ jobs:
           fi
           echo "Contrat et anecdotes a jour."
 
+  rotation:
+    name: Rotation des sauvegardes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Les trois cas qu'on ne peut pas essayer sur le VPS
+        run: bash infra/tests/rotation.sh
+
   lighthouse:
     name: Lighthouse — 90 dans les quatre categories, sur chaque page
     runs-on: ubuntu-latest

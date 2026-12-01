@@ -122,20 +122,27 @@ sauvegarder() {
   if [ "$(date -u +%u)" = "7" ]; then
     ln -sf "$(basename "$fichier")" "$DEPOT/hebdomadaire-$(date -u +%G-W%V)"
   fi
-  # On garde les N plus recentes, et toutes celles qu'un lien hebdomadaire designe.
+
+  # `find` et non `ls` sur un motif : un glob sans correspondance fait sortir `ls`
+  # en 2, et avec `pipefail` le script s'arrete. C'est ce qui est arrive au premier
+  # vrai passage -- le dump etait ecrit et verifie, et la rotation a echoue parce
+  # qu'aucun lien hebdomadaire n'existait encore, un lundi.
   local gardees
   gardees=$(mktemp)
-  ls -1t "$DEPOT"/carburant-*.dump 2>/dev/null | head -n "$QUOTIDIENNES" >> "$gardees"
-  ls -1t "$DEPOT"/hebdomadaire-* 2>/dev/null | head -n "$HEBDOMADAIRES" \
+  find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump' -printf '%T@ %p\n' \
+    | sort -rn | head -n "$QUOTIDIENNES" | cut -d' ' -f2- >> "$gardees"
+  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -type l -printf '%T@ %p\n' \
+    | sort -rn | head -n "$HEBDOMADAIRES" | cut -d' ' -f2- \
     | while read -r lien; do readlink -f "$lien"; done >> "$gardees"
-  for ancienne in "$DEPOT"/carburant-*.dump; do
-    [ -e "$ancienne" ] || continue
-    if ! grep -qxF "$ancienne" "$gardees" && ! grep -qxF "$(basename "$ancienne")" "$gardees"; then
+
+  while IFS= read -r ancienne; do
+    if ! grep -qxF "$ancienne" "$gardees"; then
       echo "on retire $(basename "$ancienne")"
       rm -f "$ancienne"
     fi
-  done
+  done < <(find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump')
   rm -f "$gardees"
+
   # Les liens hebdomadaires qui ne pointent plus nulle part.
   find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -xtype l -delete
 
