@@ -201,6 +201,18 @@ describe('les paires que la revue de design a trouvées non couvertes', () => {
     expect(contraste(SOMBRE.fond!, SOMBRE['terracotta']!), 'sombre').toBeGreaterThanOrEqual(3)
   })
 
+  it("un aplat qui porte du texte courant demande 4,5:1, et c'est `terracotta-texte`", () => {
+    // **3:1 suffit pour un aplat, pas pour le texte posé dessus.** Le bouton
+    // principal de la planche de style écrivait en crème sur `--terracotta` :
+    // 4,03:1, sous le seuil. Trouvé par axe, pas par relecture ni par l'assertion
+    // ci-dessus, qui ne regardait que le seuil graphique.
+    expect(contraste(CLAIR.fond!, CLAIR['terracotta']!)).toBeLessThan(4.5)
+    expect(contraste(CLAIR.fond!, CLAIR['terracotta-texte']!), 'clair').toBeGreaterThanOrEqual(4.5)
+    expect(contraste(SOMBRE.fond!, SOMBRE['terracotta-texte']!), 'sombre').toBeGreaterThanOrEqual(
+      4.5,
+    )
+  })
+
   it('aucun contrôle n’est dessiné avec `--ligne`', () => {
     // `--ligne` est décoratif par construction : le test ci-dessus garantit qu'il
     // reste **sous** 3:1. La poignée de la feuille de la carte l'utilisait pourtant

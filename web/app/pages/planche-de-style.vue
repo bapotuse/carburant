@@ -450,10 +450,15 @@ h3 {
   font-weight: 500;
 }
 
+/* `--terracotta-texte` et non `--terracotta` : crème sur le terracotta clair ne
+   fait que **4,03:1**, sous les 4,5 exigés pour du texte courant. axe l'a trouvé ;
+   la relecture ne l'avait pas vu, et le test de contraste ne regardait cette paire
+   qu'au seuil des éléments graphiques, 3:1. Sur `--terracotta-texte` : 5,16:1. En
+   thème sombre les deux tokens valent la même couleur, donc rien ne change. */
 .bouton--principal {
-  background: var(--terracotta);
+  background: var(--terracotta-texte);
   color: var(--fond);
-  border-color: var(--terracotta);
+  border-color: var(--terracotta-texte);
 }
 
 @media (prefers-color-scheme: dark) {
