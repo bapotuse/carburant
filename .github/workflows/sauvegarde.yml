@@ -36,7 +36,9 @@ jobs:
   sauvegarde:
     name: ${{ inputs.action || 'sauvegarder' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 45 et non 90 : un dump prend trois minutes. Au-dela, quelque chose est bloque,
+    # et c'est arrive -- une verification qui attendait une entree standard muette.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 

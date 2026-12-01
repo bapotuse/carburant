@@ -69,6 +69,14 @@ mesurer() {
 sauvegarder() {
   mkdir -p "$DEPOT"
 
+  # Les restes d'une execution interrompue : ils occupent la place et ne servent a
+  # rien, la rotation ne les connait pas. Le workflow annule du 01/12 en a laisse un.
+  if compgen -G "$DEPOT"/*.partiel > /dev/null; then
+    titre "On retire les dumps interrompus"
+    ls -lh "$DEPOT"/*.partiel
+    rm -f "$DEPOT"/*.partiel
+  fi
+
   titre "La place avant"
   local libre
   libre=$(place_libre_mo "$DEPOT")
@@ -93,9 +101,13 @@ sauvegarder() {
   fin=$(date +%s)
 
   # Et on verifie qu'il se relit avant de lui donner son nom definitif.
-  if ! docker run --rm -i -v "$DEPOT:/d:ro" --entrypoint pg_restore \
-      "$(compose config --images | grep -i postgis | head -1)" \
-      --list "/d/$(basename "$fichier").partiel" > /dev/null; then
+  #
+  # Dans le conteneur de la base, qui a deja `pg_restore`, et en lui **donnant le
+  # dump sur l'entree standard**. La premiere version lancait un `docker run -i`
+  # separe : `-i` garde l'entree standard ouverte, pg_restore lisait son fichier en
+  # argument sans jamais la fermer, et le pas restait bloque indefiniment. Vu sur le
+  # VPS, workflow annule au bout de dix minutes pour un dump de trois.
+  if ! compose exec -T db pg_restore --list < "$fichier.partiel" > /dev/null; then
     echo "le dump ne se relit pas : on le jette." >&2
     rm -f "$fichier.partiel"
     exit 1
