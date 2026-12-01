@@ -368,6 +368,44 @@ Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le documen
 
 ## Journal
 
+- **2026-12-01 (fin) — Jalon 6 : sauvegardes, alerte, et deux pannes trouvees en
+  faisant sonner les choses pour de vrai.**
+  **L'alerte n'a jamais sonne n'est pas une alerte.** Un mode d'essai force le
+  chemin d'echec du workflow de surveillance. Au premier essai : rien. Le job ne
+  fait pas de `checkout` -- il ne fait que des requetes HTTP -- et `gh issue`
+  cherchait un depot git dans le repertoire courant. **L'alerte etait en place
+  depuis une heure et n'aurait rien notifie.** Corrige par `--repo`, et le cycle
+  complet est verifie : l'issue #1 s'est ouverte a l'essai, et la verification
+  normale suivante l'a refermee toute seule.
+  **La surveillance remplace healthchecks.io**, qui demandait un compte a Baptiste.
+  Quatre verifications, toutes les demi-heures, **depuis l'exterieur** : l'accueil
+  repond *et contient son titre* (une page blanche repond 200), `/v1/sante` dit
+  `ok`, `/v1/meta` annonce plus de 5 000 stations (une base vide repond 200), et le
+  certificat expire dans plus de dix jours.
+  **La rotation de la spec ne tenait pas sur le disque.** Mesure avant d'ecrire, en
+  envoyant un dump dans le vide : 30 Go de disque dont **5,0 libres** -- la base en
+  occupe 8,5 -- et un dump de **507 Mo en 182 s**. Les 7+4 prevues demandaient
+  5,6 Go. Ramenees a **4+2**, avec un refus de sauvegarder sous 1,5 Go libre : un
+  disque plein arrete Postgres, et une sauvegarde qui met la production a terre est
+  pire que pas de sauvegarde. Le compromis tient parce que ces donnees sont
+  **reproductibles** -- `etl backfill` les reconstruit en 3 h 20.
+  **Deux pannes du script, les deux au premier vrai passage.** La verification du
+  dump lancait un `docker run -i` : `-i` garde l'entree standard ouverte,
+  `pg_restore --list` lisait son fichier en argument sans jamais la fermer, et le
+  pas est reste bloque dix minutes pour un dump de trois. Puis la rotation a echoue
+  un lundi : `ls` sur `hebdomadaire-*` n'a rien trouve, est sorti en 2, et
+  `pipefail` a arrete le script -- le dump etait bon, la sauvegarde comptait pour un
+  echec. La rotation est desormais **eprouvee en CI** sur les trois cas qu'on ne
+  peut pas essayer sur le VPS sans attendre une semaine.
+  **La procedure de restauration** est ecrite, et elle commence par la question
+  qu'on ne se pose pas assez : faut-il vraiment restaurer ? La verification finale
+  n'est pas un comptage mais une requete PostGIS autour du Prado -- compter des
+  lignes ne dit pas que les index ont suivi.
+  **Le README annoncait encore « Jalon 0, aucune donnee reelle »**, une semaine apres
+  la mise en ligne. Corrige, avec les chiffres mesures et six captures reelles.
+  **`comprendre-le-projet.md`** passe a vingt-cinq questions, dont une sur une erreur
+  que j'ai faite -- un entretien se passe mieux quand on sait en raconter une.
+
 - **2026-12-01 (suite) — Le Jalon 5 est fini, et je me suis trompe une fois.**
   Baptiste a tranche les deux validations d'un « ok » : la carte s'ouvre **sur la
   liste**, et l'objet 3D est la **jauge E -> F**.
