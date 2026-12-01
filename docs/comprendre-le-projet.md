@@ -153,7 +153,9 @@ outils en lecture, et n'accède qu'à l'API publique.
 
 ## 5. Les chiffres réels du projet
 
-Mesurés le 23/11/2026. Les cases vides seront remplies au jalon indiqué.
+Mesurés entre le 23/11 et le 01/12/2026. Tous relevés sur la machine indiquée :
+une durée mesurée en développement ne se transporte pas sur le VPS, et la ligne de
+l'amorçage le montre — 2,7 fois plus lent là-bas.
 
 | Mesure | Valeur | Comment elle a été obtenue |
 |---|---|---|
@@ -194,8 +196,14 @@ Mesurés le 23/11/2026. Les cases vides seront remplies au jalon indiqué.
 | `/v1/anecdotes/du-jour`, avant et après la borne d'horizon | **28 655 ms** → **1 118 ms** | 19 délais dépassés sur 20 → aucun |
 | Outils MCP | **6**, tous en lecture seule | vérifiés après chaque déploiement par deux clients indépendants |
 | Jour de la semaine le moins cher, sur 20 ans | **dimanche**, −0,065 centime/L | 1 041 semaines, tendance de fond retirée — soit 3 centimes sur un plein |
-| Tests | **293 unitaires + 128 d'intégration** | `make check` ; l'intégration tourne contre un vrai PostGIS |
-| Scores Lighthouse mobile | à mesurer (Jalon 5) | |
+| Tests | **324 Python + 160 front** | `make check` ; l'intégration tourne contre un vrai PostGIS |
+| Parcours et captures Playwright | **216**, sur trois appareils × deux thèmes | `make captures`, contre la vraie API et la vraie base |
+| **Scores Lighthouse mobile** | **≥ 90 dans les quatre catégories sur chaque page** | cinq pages, trois passages chacune ; accueil 98/100/96/100 |
+| Décalage cumulé (CLS) de l'accueil | **0,297 → 0,090** | budget 0,1 ; deux causes, dont la police de texte non préchargée |
+| Violations axe-core | **0** | WCAG 2.2 AA, huit pages + une fiche + l'accueil chargé |
+| JS **bloquant**, page par page | accueil **90 Ko**, carte **90 Ko** | et 582 Ko préfetchés sur la carte, qui ne bloquent rien |
+| Composition d'un litre de gazole | 1,141 € de produit + 0,608 € d'accise + 0,350 € de TVA | bulletin pétrolier de la Commission, semaine du 23/11/2026 |
+| Anecdotes éditoriales | **8**, chacune avec sa source et son extrait | lues sur vie-publique.fr le 01/12/2026 |
 
 ## 6. Ce qui a été découvert en regardant les vraies données
 
@@ -305,7 +313,7 @@ agrégats.
 de trente lignes ne dit rien du comportement sur soixante millions ; ce qu'il faut
 verrouiller alors n'est pas une durée mais une **forme de plan d'exécution**.
 
-## 7. Vingt questions qu'un recruteur peut poser
+## 7. Vingt-cinq questions qu'un recruteur peut poser
 
 **Données et pipeline**
 
@@ -396,11 +404,49 @@ verrouiller alors n'est pas une durée mais une **forme de plan d'exécution**.
 
 **Production**
 
-19. *Comment savez-vous que la collecte tourne ?* Par un « dead man's switch » : l'ETL
-    envoie un signal après chaque exécution réussie, et c'est **l'absence** de signal qui
-    déclenche l'alerte. Un mail envoyé par le serveur lui-même ne partirait pas si le
-    serveur tombait.
-20. *Qu'est-ce qui vous a le plus surpris ?* Que la documentation d'une source
+19. *Comment savez-vous que la collecte tourne ?* Par un « dead man's switch », et
+    surtout **depuis l'extérieur** : un mail envoyé par le serveur lui-même ne partirait
+    pas si le serveur tombait. Un workflow GitHub interroge le site toutes les
+    demi-heures et ouvre une issue s'il ne va pas. Il vérifie quatre choses distinctes,
+    parce que chacune attrape une panne que les autres laissent passer : l'accueil
+    répond **et contient son titre** (une page blanche rendue par le serveur répond
+    200) ; `/v1/sante` dit `ok`, ce qui bascule tout seul si la collecte s'arrête plus
+    d'une heure ; `/v1/meta` annonce plus de 5 000 stations, car une base vide répond
+    200 ; et le certificat expire dans plus de dix jours.
+20. *Et les sauvegardes ?* `pg_dump` au format personnalisé — compressé, et
+    restaurable table par table. Le fichier s'écrit sous `.partiel`, est relu par
+    `pg_restore --list`, et ne prend son nom définitif qu'après : un dump interrompu ne
+    doit jamais ressembler à une sauvegarde valide, sinon la rotation finit par ne
+    garder que des fichiers tronqués. Et une sauvegarde qu'on n'a jamais restaurée
+    n'est pas une sauvegarde : un mode `restaurer-a-blanc` la rejoue dans une base
+    temporaire, compte ses lignes, puis **interroge PostGIS autour du Prado** — un
+    comptage ne prouve pas que les index ont suivi.
+21. *Lighthouse était à 94 sur l'accueil. Qu'est-ce qui manquait ?* Rien que le score
+    global disait : il tenait 94 **avec** un décalage cumulé de 0,297, trois fois le
+    budget. C'est pour cela que le CLS est une assertion à part. Deux causes : un bloc
+    chargé après la page qui apparaissait d'un coup, et surtout la **police de texte
+    non préchargée** — avec `font-display: swap` elle arrivait après la première
+    peinture et tout le texte refluait. Invisible sur ma machine, où la police est en
+    cache ; jamais en cache chez un premier visiteur.
+22. *À quoi sert axe-core si vous vérifiez déjà les contrastes ?* À trouver ce que je
+    ne cherchais pas. Mon test de contraste vérifiait bien la paire crème / terracotta,
+    mais au seuil des éléments graphiques, 3:1. axe l'a vue portant du **texte** : il
+    faut alors 4,5, et elle était à 4,03. Inversement, axe signalait une cible
+    « obscurcie » qui ne l'est qu'à une position de défilement donnée : la règle est
+    écartée là, et remplacée par une vérification plus forte en bas de page.
+23. *Votre objet 3D, qu'est-ce qu'il apporte ?* Il représente une donnée que
+    l'utilisateur saisit — son autonomie — et l'aiguille la suit. Son repli n'est pas
+    une image rendue, comme la spécification le prévoyait, mais le **cadran SVG qui
+    existait déjà** : plus léger, annoncé par les lecteurs d'écran, et il suit la
+    valeur. `three` n'est téléchargé que si WebGL répond vraiment — le constructeur
+    existe sur des machines où le contexte est refusé, donc on en demande un.
+24. *Qu'est-ce qui vous a le plus surpris ?* Que la documentation d'une source
     officielle puisse être vraie et la donnée fausse en même temps : le champ de date
     est bien un horodatage, mais le fuseau annoncé n'est pas le bon. Depuis, je ne code
     plus contre une API sans avoir regardé ce qu'elle renvoie vraiment.
+25. *Une erreur que vous avez faite ?* J'ai affirmé que la France ne publiait aucun
+    tarif d'accise sur le GPL, parce que mon diagnostic n'affichait que 16 des 46
+    lignes du bloc français. Le chargement réel a sorti la valeur. La leçon n'est pas
+    « lire plus attentivement » : c'est qu'une conclusion tirée d'un échantillon doit
+    être annoncée comme telle, et vérifiée par l'exécution complète avant d'être écrite
+    dans le code et sur le site.
