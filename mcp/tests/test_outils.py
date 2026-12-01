@@ -572,3 +572,45 @@ async def test_un_code_de_departement_passe_en_nombre_est_accepte(
         )
     assert not resultat.is_error, _texte(resultat)
     assert _structure(resultat)["zone"] == "departement 13"
+
+
+# ------------------------------------------------------- le lien vers la fiche
+async def test_une_station_porte_le_lien_de_sa_fiche(
+    api: Fabrique, ouvrir: Session, charges: Charges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un assistant doit pouvoir dire « plus de details ici ».
+
+    Le lien manquait jusqu'au 29/11 pour une raison simple : la page n'existait
+    pas. Elle existe, et l'adresse se derive de celle de l'API -- le site et l'API
+    partagent le domaine derriere Caddy.
+    """
+    monkeypatch.setenv("CARBURANT_API_BASE", "https://exemple.test/v1")
+    client = api(
+        {"/v1/geocode": charges["geocode_precis"], "/v1/stations/proches": charges["proches"]}
+    )
+    async with ouvrir(client) as cliente:
+        resultat = await cliente.call_tool(
+            "trouver_station_moins_chere",
+            {"lieu": "40 avenue du Prado, 13006 Marseille", "carburant": "gazole"},
+        )
+    assert not resultat.is_error, _texte(resultat)
+    station = _structure(resultat)["stations"][0]
+    assert station["fiche"] == f"https://exemple.test/station/{station['id']}"
+
+
+async def test_le_lien_de_fiche_suit_une_instance_locale(
+    api: Fabrique, ouvrir: Session, charges: Charges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pointe sur une instance locale, et le lien doit suivre, sans `/v1`."""
+    monkeypatch.setenv("CARBURANT_API_BASE", "http://127.0.0.1:8000/v1")
+    client = api(
+        {"/v1/geocode": charges["geocode_precis"], "/v1/stations/proches": charges["proches"]}
+    )
+    async with ouvrir(client) as cliente:
+        resultat = await cliente.call_tool(
+            "trouver_station_moins_chere",
+            {"lieu": "40 avenue du Prado, 13006 Marseille", "carburant": "gazole"},
+        )
+    station = _structure(resultat)["stations"][0]
+    assert station["fiche"].startswith("http://127.0.0.1:8000/station/")
+    assert "/v1/" not in station["fiche"]

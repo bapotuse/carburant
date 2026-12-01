@@ -17,6 +17,10 @@
 La **jauge d'autonomie** reste a brancher sur la carte : le composant existe depuis le
 Jalon 0, l'API a `/v1/stations/meilleure`.
 
+Le lien vers la fiche d'une station **est** desormais dans les reponses MCP
+(`fiche`), derive de l'adresse de l'API : le site et l'API partagent le domaine
+derriere Caddy.
+
 **A reprendre aussi** : les resumes et descriptions OpenAPI, et les descriptions
 d'outils du serveur MCP, sont encore sans accents. Les textes que le **site** affiche
 tels quels, eux, ont ete corriges le 29/11.
@@ -28,8 +32,6 @@ Trois choses notees en chemin, a reprendre au bon moment :
 - `/v1/anecdotes/du-jour` met **1,1 s** : l'effet du jour de la semaine se recalcule
   sur 7 299 jours a chaque appel. Si l'accueil l'affiche cote serveur, il faut une
   table calculee par l'ETL.
-- Le lien vers la fiche d'une station doit entrer dans les reponses MCP : il en etait
-  absent parce que la page n'existait pas. Elle existe.
 - **Les trois tests de l'accueil qui saisissent une adresse echouent dans cet
   environnement** : le conteneur de l'API ne peut pas joindre le geocodeur de l'IGN,
   le proxy sortant n'ecoutant que sur la boucle locale de l'hote. Ils tournent contre

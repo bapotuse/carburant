@@ -47,6 +47,22 @@ def base_api() -> str:
     return os.environ.get("CARBURANT_API_BASE", API_PAR_DEFAUT).rstrip("/")
 
 
+def base_site() -> str:
+    """L'adresse publique du site, pour pouvoir renvoyer vers une fiche.
+
+    Le site et l'API partagent le domaine derriere Caddy : l'adresse du site est
+    celle de l'API sans son suffixe de version. On la derive plutot que de la
+    configurer separement -- deux variables a tenir pour la meme machine finissent
+    toujours par diverger -- tout en laissant `CARBURANT_SITE_BASE` la surcharger
+    pour un deploiement ou les deux seraient separes.
+    """
+    surcharge = os.environ.get("CARBURANT_SITE_BASE")
+    if surcharge:
+        return surcharge.rstrip("/")
+    adresse = base_api()
+    return adresse[: -len("/v1")] if adresse.endswith("/v1") else adresse
+
+
 def _detail(reponse: httpx.Response) -> str:
     """Le `detail` du problem+json, ou un repli lisible.
 

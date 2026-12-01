@@ -23,6 +23,7 @@ from typing import Annotated, Any, Final
 from pydantic import BaseModel, Field
 
 from carburant_mcp.carburants import libelle
+from carburant_mcp.client import base_site
 from carburant_mcp.formats import age_relatif, distance_km, euros, prix_litre
 
 HEURES_AVANT_AVERTISSEMENT: Final = 24
@@ -111,6 +112,13 @@ class StationLisible(BaseModel):
     itineraires: dict[str, str] = Field(
         default_factory=dict, description="Liens d'itineraire Apple Plans, Google Maps et Waze."
     )
+    fiche: str | None = Field(
+        default=None,
+        description=(
+            "Page de la station sur le site, avec son historique de prix, ses horaires "
+            "et ses services. A proposer quand l'utilisateur veut en savoir plus."
+        ),
+    )
 
 
 def _age(maj: dt.datetime | None, maintenant: dt.datetime) -> tuple[str | None, bool]:
@@ -163,6 +171,7 @@ def lire_station(
         maj_affichee=maj_affichee,
         prix_date_de_plus_de_24h=vieux,
         itineraires=_itineraires(float(station["latitude"]), float(station["longitude"])),
+        fiche=f"{base_site()}/station/{int(station['id'])}",
     )
 
 
