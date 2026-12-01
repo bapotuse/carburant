@@ -14,11 +14,14 @@
 import {
   ErreurAPI,
   ErreurReseau,
+  type Meilleure,
   type Station,
   type StationsProches,
+  meilleure as lireMeilleure,
   stationsProches,
 } from '../composables/api'
-import { type CodeCarburant, entier } from '../composables/formats'
+import { type CodeCarburant, entier, euros, nombre } from '../composables/formats'
+import type { PointCarte } from '../composants/CarteStations.client.vue'
 
 type Lieu = { latitude: number; longitude: number; libelle: string }
 
@@ -34,6 +37,19 @@ const choisie = ref<number | null>(null)
 /** La feuille est dépliée par défaut : la liste est la réponse, pas un détail. */
 const depliee = ref(true)
 
+/* --------------------------------------------------------------- l'autonomie
+   « J'ai 20 km d'autonomie, où faire le plein ? » est une **autre question** que
+   « où est le moins cher ? », et elle a une autre réponse : la station la moins
+   chère n'est plus la meilleure dès qu'il faut brûler du carburant pour l'atteindre.
+   L'API range alors les candidates sur le coût réel, détour compris, et dit ses
+   hypothèses. On change donc de route, pas de tri. */
+const autonomieOuverte = ref(false)
+const autonomie = ref(80)
+const parCout = ref<Meilleure | null>(null)
+
+/** Vrai quand la liste affichée est le classement par coût réel. */
+const modeAutonomie = computed(() => autonomieOuverte.value && parCout.value !== null)
+
 useHead({ title: 'Carte des stations — Carburant' })
 
 const stations = computed<Station[]>(() => resultat.value?.stations ?? [])
@@ -45,6 +61,7 @@ const centre = computed(() => ({
 async function chercher(): Promise<void> {
   const point = lieu.value
   if (!point) return
+  if (autonomieOuverte.value) return chercherParCout()
   charge.value = true
   erreur.value = null
   try {
@@ -67,6 +84,54 @@ async function chercher(): Promise<void> {
   }
 }
 
+/** Le classement par coût réel, pour l'autonomie saisie. */
+async function chercherParCout(): Promise<void> {
+  const point = lieu.value
+  if (!point) return
+  charge.value = true
+  erreur.value = null
+  try {
+    parCout.value = await lireMeilleure({
+      lat: point.latitude,
+      lon: point.longitude,
+      carburant: carburant.value,
+      autonomieKm: autonomie.value,
+      limite: 10,
+    })
+  } catch (e) {
+    parCout.value = null
+    erreur.value =
+      e instanceof ErreurAPI || e instanceof ErreurReseau
+        ? e.message
+        : "Quelque chose n'a pas fonctionné. Réessayez dans un instant."
+  } finally {
+    charge.value = false
+  }
+}
+
+/**
+ * Les points à poser sur la carte : ceux de la liste affichée, quelle qu'elle soit.
+ *
+ * Les deux routes servent des formes différentes. Plutôt que de faire passer l'une
+ * pour l'autre, on les ramène toutes deux aux quatre champs dont la carte a besoin.
+ */
+const surLaCarte = computed<PointCarte[]>(() => {
+  if (modeAutonomie.value) {
+    return (parCout.value?.stations ?? []).map((s) => ({
+      id: s.id,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      prix_eur_l: s.prix_eur_l,
+    }))
+  }
+  return stations.value.map((s) => ({
+    id: s.id,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    prix_eur_l: s.prix[0]?.prix_eur_l ?? null,
+  }))
+})
+
 function surLieuChoisi(nouveau: Lieu): void {
   lieu.value = nouveau
   choisie.value = null
@@ -74,6 +139,22 @@ function surLieuChoisi(nouveau: Lieu): void {
 }
 
 watch(carburant, () => void chercher())
+// Changer l'autonomie relance le calcul : une valeur affichée qui ne correspond
+// plus à la liste en dessous est pire que pas de valeur du tout. On attend que le
+// doigt s'arrête, sinon chaque pixel du curseur ferait une requête.
+let minuteur: ReturnType<typeof setTimeout> | null = null
+watch([autonomie, autonomieOuverte], () => {
+  if (minuteur) clearTimeout(minuteur)
+  if (!autonomieOuverte.value) {
+    parCout.value = null
+    void chercher()
+    return
+  }
+  minuteur = setTimeout(() => void chercherParCout(), 250)
+})
+onBeforeUnmount(() => {
+  if (minuteur) clearTimeout(minuteur)
+})
 
 /**
  * Le glissement de la feuille, au doigt.
@@ -143,7 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
   <main id="principal" class="carte-page" :class="{ 'carte-page--repliee': !depliee }">
     <div class="carte-page__carte">
       <CarteStations
-        :stations="stations"
+        :stations="surLaCarte"
         :centre="centre"
         :selection="choisie"
         @selection="(id) => ((choisie = id), (depliee = true))"
@@ -188,6 +269,44 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
           Aucune station de ce secteur ne vend ce carburant, ou son dernier prix date de plus d'un
           mois. Essayez un autre carburant, ou déplacez-vous sur la carte.
         </p>
+        <template v-else-if="modeAutonomie">
+          <p v-if="parCout?.avertissement" class="feuille__aide" role="alert">
+            {{ parCout.avertissement }}
+          </p>
+          <template v-else>
+            <p class="feuille__compte">
+              <PastilleCarburant :code="carburant" />
+              <span
+                >{{ entier(parCout?.stations?.length ?? 0) }} stations atteignables, par coût
+                réel</span
+              >
+            </p>
+            <!-- L'économie est ce que le détour rapporte vraiment. Elle vaut zéro
+                 quand la plus proche est déjà la meilleure, et la page le dit alors
+                 au lieu d'afficher « 0,00 € économisés », qui sonne comme un échec. -->
+            <p v-if="(parCout?.economie_eur ?? 0) > 0" class="feuille__economie">
+              {{ euros(parCout!.economie_eur) }} de moins qu'en allant à la plus proche.
+            </p>
+            <p v-else class="feuille__economie feuille__economie--nulle">
+              La station la plus proche est déjà la meilleure.
+            </p>
+            <ul class="feuille__stations">
+              <CarteStationCout
+                v-for="(station, index) in parCout?.stations ?? []"
+                :key="station.id"
+                :station="station"
+                :rang="index + 1"
+                :class="{ 'station--choisie': station.id === choisie }"
+              />
+            </ul>
+            <p v-if="parCout" class="feuille__hypotheses">
+              Plein de {{ nombre(parCout.hypotheses.litres) }}&#8239;L,
+              {{ nombre(parCout.hypotheses.consommation_l_100km, 1) }}&#8239;L aux 100&#8239;km,
+              aller-retour, et {{ nombre(parCout.hypotheses.marge_autonomie * 100) }}&#8239;% de
+              l'autonomie annoncée seulement&nbsp;— un tableau de bord est optimiste.
+            </p>
+          </template>
+        </template>
         <template v-else>
           <p class="feuille__compte">
             <PastilleCarburant :code="carburant" />
@@ -208,6 +327,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
       </div>
 
       <div class="feuille__commandes">
+        <!-- Replié par défaut : la plupart des visiteurs cherchent le moins cher,
+             pas le moins cher atteignable. La question de l'autonomie se pose quand
+             on la pose. -->
+        <button
+          type="button"
+          class="feuille__autonomie"
+          :aria-expanded="autonomieOuverte"
+          aria-controls="bloc-autonomie"
+          @click="autonomieOuverte = !autonomieOuverte"
+        >
+          {{ autonomieOuverte ? 'Chercher le moins cher' : "J'ai peu d'autonomie" }}
+        </button>
+        <div v-show="autonomieOuverte" id="bloc-autonomie" class="feuille__jauge">
+          <CadranAutonomie v-model="autonomie" />
+        </div>
         <ChoixCarburant v-model="carburant" />
         <ChampAdresse @choisi="surLieuChoisi" @erreur="(m) => (erreur = m)" />
       </div>

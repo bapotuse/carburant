@@ -119,15 +119,48 @@ def _prix(motif: str, euro95: float, diesel: float, lpg: float) -> list[list[Any
     return [entetes, ancienne, ligne]
 
 
-def _taxes(valeur_euro95: float, valeur_diesel: float, valeur_lpg: float) -> list[list[Any]]:
-    """Une feuille « un pays par ligne », colonnes fixes."""
+#: Une date de serie Excel anterieure a DEPUIS, pour les lignes plus anciennes.
+PLUS_ANCIEN = DEPUIS - 400
+#: Une date posterieure a la semaine des prix : un tarif vote d'avance.
+PLUS_TARD = DEPUIS + 4000
+
+
+def _taxes(
+    valeur_euro95: float | str,
+    valeur_diesel: float | str,
+    valeur_lpg: float | str,
+    *,
+    lignes_france: list[list[Any]] | None = None,
+) -> list[list[Any]]:
+    """Une feuille « VAT » ou « Excise duties », a la forme reelle.
+
+    **Ce sont des historiques groupes par pays**, releves le 01/12/2026 sur le vrai
+    classeur : le code du pays n'est porte que par la **premiere** ligne de son bloc,
+    les suivantes commencent par une cellule vide, l'ordre est **decroissant**, et
+    chaque ligne ne remplit que les produits dont le tarif a change ce jour-la.
+
+    La premiere version de cette fixture etait « un pays par ligne ». Elle etait
+    d'accord avec le code qui la lisait, et ne prouvait rien : le chargement a
+    echoue au premier passage sur les vraies donnees.
+    """
+    bloc = lignes_france or [
+        # La ligne la plus recente ne porte qu'un produit qui ne nous interesse pas
+        # (le fioul domestique) : lire cette ligne-la donnerait des cellules vides.
+        ["FR_", DEPUIS + 10, "", "", 166.6, "", "", ""],
+        ["", DEPUIS, valeur_euro95, valeur_diesel, "", "", "", valeur_lpg],
+        ["", PLUS_ANCIEN, 1, 1, "", "", "", 1],
+    ]
     return [
         ["Titre"],
         ["CTR"],
         ["", "Since:", "Euro-super 95", "Gas oil", "Heating", "Fuel 1", "Fuel 2", "LPG"],
         ["", "", "1000 l", "1000 l", "1000 l", "t", "t", "1000 l"],
         ["AT_", DEPUIS, 20, 20, 20, 20, 20, 20],
-        ["FR_", DEPUIS, valeur_euro95, valeur_diesel, 0, 0, 0, valeur_lpg],
+        *bloc,
+        # Le pays suivant : sa premiere ligne ferme le bloc de la France. Ses valeurs
+        # sont volontairement absurdes, pour qu'on les reconnaisse si elles passent.
+        ["IT_", DEPUIS + 20, 9999, 9999, 9999, 9999, 9999, 9999],
+        ["", DEPUIS + 15, 9999, 9999, 9999, 9999, 9999, 9999],
     ]
 
 
@@ -135,8 +168,16 @@ def _bulletin(
     ttc: tuple[float, float, float] = (1.820, 1.750, 0.950),
     accise_eur_l: tuple[float, float, float] = (0.6829, 0.6075, 0.2068),
     tva_pourcent: float = 20.0,
+    *,
+    lignes_accise: list[list[Any]] | None = None,
 ) -> bytes:
-    """Un classeur coherent : le prix hors taxes est calcule, pas invente."""
+    """Un classeur coherent : le prix hors taxes est calcule, pas invente.
+
+    `lignes_accise` remplace le bloc francais de la feuille des accises, pour les
+    tests qui portent sur la **forme** de cet historique. Les prix, eux, restent
+    coherents : sans quoi le garde-fou d'ecart se declencherait avant la propriete
+    qu'on veut verifier, et le test passerait pour la mauvaise raison.
+    """
     ht = tuple(
         prix - accise - prix * tva_pourcent / (100 + tva_pourcent)
         for prix, accise in zip(ttc, accise_eur_l, strict=True)
@@ -147,7 +188,7 @@ def _bulletin(
             "Prices wo taxes": _prix("price_wo_tax", *ht),
             "Consumption": [["rien"]],
             "VAT": _taxes(tva_pourcent, tva_pourcent, tva_pourcent),
-            "Excise duties": _taxes(*(v * 1000 for v in accise_eur_l)),
+            "Excise duties": _taxes(*(v * 1000 for v in accise_eur_l), lignes_france=lignes_accise),
             "Excise duties - components": [["rien"]],
             "Other Indirect Taxes": [["rien"]],
         }
@@ -221,6 +262,83 @@ def test_une_feuille_manquante_est_refusee() -> None:
                 }
             )
         )
+
+
+def test_le_tarif_courant_est_la_derniere_valeur_non_vide_de_sa_colonne() -> None:
+    """Chaque ligne ne porte que les produits qui ont change ce jour-la.
+
+    La ligne la plus recente du bloc francais ne remplit que le fioul domestique :
+    lire **cette ligne** donnerait des cellules vides pour nos trois carburants.
+    C'est exactement ce qui a fait echouer le chargement du 01/12/2026.
+    """
+    par_code = {c.carburant: c for c in analyser(_bulletin())}
+    assert par_code["gazole"].accise_eur_l == pytest.approx(0.6075)
+    assert par_code["sp95"].accise_eur_l == pytest.approx(0.6829)
+    # Et c'est bien la valeur de DEPUIS, pas celle de la ligne plus ancienne.
+    assert par_code["gazole"].accise_depuis == dt.date(2026, 1, 1)
+
+
+def test_un_tarif_vote_a_l_avance_ne_s_applique_pas() -> None:
+    """Un tarif qui entre en vigueur apres la semaine des prix ne la decompose pas."""
+    classeur = _bulletin(
+        lignes_accise=[
+            # Vote d'avance : 900 EUR/1000 L a partir d'une date lointaine. S'il
+            # etait retenu, l'ecart avec le prix hors taxes ferait echouer la lecture.
+            ["FR_", PLUS_TARD, 900, 900, "", "", "", 900],
+            ["", DEPUIS, 682.9, 607.5, "", "", "", 206.8],
+        ]
+    )
+    par_code = {c.carburant: c for c in analyser(classeur)}
+    assert par_code["gazole"].accise_eur_l == pytest.approx(0.6075)
+    assert par_code["gazole"].accise_depuis == dt.date(2026, 1, 1)
+
+
+def test_l_ordre_des_lignes_de_l_historique_n_importe_pas() -> None:
+    """Le classeur ecrit l'histoire du plus recent au plus ancien. Rien ne le garantit.
+
+    Le code retient la date la plus **grande**, pas la premiere ligne rencontree. Ce
+    test retourne le bloc : la reponse doit etre la meme. Sans lui, « prendre la
+    premiere ligne non vide » passerait -- les deux coincident dans l'autre sens.
+    """
+    descendant = [
+        ["FR_", DEPUIS, 682.9, 607.5, "", "", "", 206.8],
+        ["", PLUS_ANCIEN, 1, 1, "", "", "", 1],
+    ]
+    montant = [
+        ["FR_", PLUS_ANCIEN, 1, 1, "", "", "", 1],
+        ["", DEPUIS, 682.9, 607.5, "", "", "", 206.8],
+    ]
+    attendu = {c.carburant: c.accise_eur_l for c in analyser(_bulletin(lignes_accise=descendant))}
+    obtenu = {c.carburant: c.accise_eur_l for c in analyser(_bulletin(lignes_accise=montant))}
+    assert obtenu == attendu
+    assert obtenu["gazole"] == pytest.approx(0.6075)
+
+
+def test_un_produit_sans_accise_publiee_n_est_pas_devine() -> None:
+    """Le bulletin ne publie aucun tarif d'accise GPL pour la France.
+
+    La page affiche alors les carburants qu'elle sait decomposer, et se tait sur
+    l'autre. Une part de taxe devinee est une part fausse.
+    """
+    classeur = _bulletin(
+        lignes_accise=[
+            # Colonne du GPL (indice 7) vide sur toutes les lignes, comme en vrai.
+            ["FR_", DEPUIS, 682.9, 607.5, "", "", "", ""],
+        ]
+    )
+    codes = {c.carburant for c in analyser(classeur)}
+    assert codes == {"sp95", "gazole"}
+
+
+def test_le_bloc_d_un_pays_s_arrete_au_pays_suivant() -> None:
+    """Les lignes du pays suivant ne doivent jamais etre lues comme les notres.
+
+    La fixture met 9 999 chez le pays d'apres : si le bloc debordait, l'ecart entre
+    les parts et le prix hors taxes ferait echouer la lecture -- et sinon, on le
+    verrait ici.
+    """
+    for composition in analyser(_bulletin()):
+        assert composition.accise_eur_l < 1
 
 
 def test_une_decomposition_incoherente_est_refusee() -> None:

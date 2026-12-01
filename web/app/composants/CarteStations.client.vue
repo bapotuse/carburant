@@ -16,15 +16,30 @@
  * dessus, et la station sélectionnée est annoncée en texte sous la carte.
  */
 import type { DataDrivenPropertyValueSpecification } from 'maplibre-gl'
-import type { Station } from '../composables/api'
 import { prixLitre } from '../composables/formats'
+
+/**
+ * La carte n'a besoin que de quatre champs, et c'est tout ce qu'elle demande.
+ *
+ * Elle recevait `Station[]`, la forme de `/v1/stations/proches`. Le classement par
+ * coût réel sert une **autre** forme — `enseigne` y est un texte, il n'y a pas de
+ * tableau `prix` — et la faire passer pour l'autre par un transtypage aurait donné
+ * une carte sans un seul point, sans que rien ne le signale. On nomme donc ce dont
+ * la carte a vraiment besoin.
+ */
+export type PointCarte = {
+  id: number
+  latitude: number
+  longitude: number
+  prix_eur_l: number | null
+}
 
 const {
   stations,
   centre,
   selection = null,
 } = defineProps<{
-  stations: Station[]
+  stations: PointCarte[]
   centre: { latitude: number; longitude: number }
   /** Identifiant de la station mise en avant, le cas échéant. */
   selection?: number | null
@@ -79,17 +94,12 @@ const styleCarte = computed(() =>
 const fondCarte = computed(() => (sombre.value ? '#1c1714' : '#f6f1e8'))
 const encreCarte = computed(() => (sombre.value ? '#f2eadf' : '#2a2420'))
 
-/** Le prix retenu pour chaque station : celui du carburant demandé, donc le premier. */
-function prixDe(station: Station): number | null {
-  return station.prix[0]?.prix_eur_l ?? null
-}
-
 /** Les stations, en GeoJSON. Recalculé à chaque changement de la liste. */
 function versGeoJson() {
   return {
     type: 'FeatureCollection' as const,
     features: stations
-      .filter((station) => prixDe(station) != null)
+      .filter((station) => station.prix_eur_l != null)
       .map((station) => ({
         type: 'Feature' as const,
         id: station.id,
@@ -99,10 +109,10 @@ function versGeoJson() {
         },
         properties: {
           id: station.id,
-          prix: prixDe(station),
+          prix: station.prix_eur_l,
           // `prixLitre` met une espace fine insécable : c'est le même format que
           // partout ailleurs sur le site, et il doit l'être aussi sur la carte.
-          etiquette: prixLitre(prixDe(station)!),
+          etiquette: prixLitre(station.prix_eur_l!),
         },
       })),
   }
@@ -110,7 +120,7 @@ function versGeoJson() {
 
 /** Les bornes de prix, pour l'échelle de couleur. */
 const bornes = computed(() => {
-  const valeurs = stations.map(prixDe).filter((v): v is number => v != null)
+  const valeurs = stations.map((s) => s.prix_eur_l).filter((v): v is number => v != null)
   if (valeurs.length === 0) return { bas: 1.5, haut: 2.5 }
   return { bas: Math.min(...valeurs), haut: Math.max(...valeurs) }
 })

@@ -11,14 +11,24 @@ Le classeur a sept feuilles ; quatre nous interessent :
 
 - `Prices with taxes` : prix a la consommation, colonnes `FR_price_with_tax_*`
 - `Prices wo taxes` : le meme, hors droits et taxes, `FR_price_wo_tax_*`
-- `VAT` : le taux de TVA par produit, une ligne par pays
-- `Excise duties` : le tarif d'accise par produit, une ligne par pays
+- `VAT` : le taux de TVA par produit
+- `Excise duties` : le tarif d'accise par produit
 
 Les prix et les accises sont **pour 1 000 litres** ; on ramene au litre.
 
-**Trois carburants seulement.** Le bulletin publie l'Euro-super 95, le gazole et le
-GPL. Ni le SP98, ni le E10, ni le E85 n'y figurent : on ne les deduit pas, on ne les
-publie pas. Un tarif d'accise devine est un tarif faux.
+**Les deux feuilles de taxes sont des historiques groupes par pays**, et non « un
+pays par ligne ». Le code du pays n'est porte que par la premiere ligne de son bloc,
+l'ordre est decroissant, et chaque ligne ne remplit que les produits dont le tarif a
+change ce jour-la -- les autres cellules sont vides. Le tarif courant d'un produit
+est donc la derniere valeur non vide de **sa colonne**, pas la valeur lue sur la
+ligne la plus recente. Lu autrement, le chargement s'arrete sur une cellule vide,
+ce qui est arrive le 01/12/2026, au premier passage sur les vraies donnees.
+
+**Deux carburants en pratique.** Le bulletin a une colonne pour l'Euro-super 95, le
+gazole et le GPL, mais **la France n'a aucun tarif d'accise GPL publie** : les 46
+lignes de son bloc laissent cette colonne vide, de 1992 a aujourd'hui. On ne le
+devine pas, on ne le publie pas -- comme le SP98, le E10 et le E85, qui n'ont meme
+pas de colonne. Un tarif d'accise devine est un tarif faux.
 
 **Aucune dependance ajoutee.** Un `.xlsx` est un zip de XML : la bibliotheque
 standard suffit, et `openpyxl` ne se justifie pas pour un fichier par semaine.
@@ -189,12 +199,60 @@ def _prix_par_produit(lignes: list[list[str]], motif: str) -> tuple[dt.date, dic
     return meilleure
 
 
-def _ligne_du_pays(lignes: list[list[str]], feuille: str) -> list[str]:
-    """La ligne de la France dans une feuille « un pays par ligne »."""
+def _bloc_du_pays(lignes: list[list[str]], feuille: str) -> list[list[str]]:
+    """Les lignes de la France dans une feuille « VAT » ou « Excise duties ».
+
+    **Ces feuilles ne sont pas « un pays par ligne ».** Ce sont des historiques
+    groupes par pays : le code du pays n'apparait que sur la **premiere** ligne de
+    son bloc, et les suivantes commencent par une cellule vide. Lu autrement, on
+    prend une ligne au hasard dans l'histoire d'un tarif.
+    """
+    dedans = False
+    bloc: list[list[str]] = []
     for ligne in lignes:
-        if ligne and ligne[0].strip() == f"{PAYS}_":
-            return ligne
-    raise BulletinIllisible(f"la France est absente de la feuille « {feuille} »")
+        tete = ligne[0].strip() if ligne else ""
+        if tete in (f"{PAYS}_", PAYS):
+            dedans = True
+            bloc.append(ligne)
+            continue
+        if dedans:
+            if tete:
+                break
+            bloc.append(ligne)
+    if not bloc:
+        raise BulletinIllisible(f"la France est absente de la feuille « {feuille} »")
+    return bloc
+
+
+def _en_vigueur(
+    lignes: list[list[str]], feuille: str, colonne: int, au: dt.date
+) -> tuple[float, dt.date] | None:
+    """Le tarif en vigueur a une date, pour une colonne, et depuis quand.
+
+    **Chaque ligne ne porte que les produits dont le tarif a change ce jour-la** :
+    les autres cellules sont vides. Le tarif courant d'un produit est donc la
+    derniere valeur non vide de sa colonne, et non la valeur lue sur la ligne la
+    plus recente -- qui est presque toujours vide pour lui.
+
+    Les lignes posterieures a `au` sont ecartees : un tarif vote d'avance ne
+    s'applique pas a la semaine qu'on decompose.
+
+    Renvoie `None` si la colonne n'a jamais ete renseignee pour ce pays. C'est le
+    cas du GPL en France, et on prefere ne rien publier a deviner un tarif.
+    """
+    meilleure: tuple[float, dt.date] | None = None
+    for ligne in _bloc_du_pays(lignes, feuille):
+        if len(ligne) <= max(1, colonne) or not ligne[1] or not ligne[colonne]:
+            continue
+        try:
+            depuis = _date(ligne[1])
+        except ValueError:
+            continue
+        if depuis > au:
+            continue
+        if meilleure is None or depuis > meilleure[1]:
+            meilleure = (float(ligne[colonne]), depuis)
+    return meilleure
 
 
 def analyser(contenu: bytes) -> list[Composition]:
@@ -209,19 +267,23 @@ def analyser(contenu: bytes) -> list[Composition]:
     semaine, ttc = _prix_par_produit(feuilles["Prices with taxes"], "price_with_tax")
     _, ht = _prix_par_produit(feuilles["Prices wo taxes"], "price_wo_tax")
 
-    tva_ligne = _ligne_du_pays(feuilles["VAT"], "VAT")
-    accise_ligne = _ligne_du_pays(feuilles["Excise duties"], "Excise duties")
-    depuis: dt.date | None = None
-    if len(accise_ligne) > 1 and accise_ligne[1].replace(".", "", 1).isdigit():
-        depuis = _date(accise_ligne[1])
-
     compositions: list[Composition] = []
     for produit, carburant in PRODUITS.items():
         colonne = COLONNE_PRODUIT[produit]
-        if colonne >= len(tva_ligne) or colonne >= len(accise_ligne):
-            raise BulletinIllisible(f"colonne {colonne} absente pour « {produit} »")
-        taux = float(tva_ligne[colonne]) / 100.0
-        accise = float(accise_ligne[colonne]) / 1000.0
+        tva = _en_vigueur(feuilles["VAT"], "VAT", colonne, semaine)
+        droit = _en_vigueur(feuilles["Excise duties"], "Excise duties", colonne, semaine)
+        if tva is None or droit is None:
+            # Le bulletin ne publie pas le tarif d'accise du GPL pour la France. On
+            # le dit et on passe : une part de taxe devinee est une part fausse, et
+            # la page affiche les carburants qu'elle sait decomposer.
+            journal.warning(
+                "%s : pas de %s publie pour la France, carburant non decompose",
+                carburant,
+                "TVA" if tva is None else "tarif d'accise",
+            )
+            continue
+        taux = tva[0] / 100.0
+        accise, depuis = droit[0] / 1000.0, droit[1]
         composition = Composition(
             carburant=carburant,
             semaine=semaine,
@@ -239,6 +301,13 @@ def analyser(contenu: bytes) -> list[Composition]:
                 "Le classeur a change de forme ou d'unite."
             )
         compositions.append(composition)
+    if not compositions:
+        # Aucun carburant decomposable : le classeur a change de forme. On refuse,
+        # plutot que de vider la page en silence a la prochaine execution.
+        raise BulletinIllisible(
+            "aucun carburant n'a pu etre decompose : ni TVA ni accise trouvees pour "
+            f"{', '.join(PRODUITS)}"
+        )
     return compositions
 
 

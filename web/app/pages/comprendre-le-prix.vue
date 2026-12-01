@@ -13,9 +13,12 @@
  * vaut douze centimes. Et la part « produit » est obtenue par différence, pour que
  * les trois parts retombent exactement sur le prix affiché.
  *
- * **Trois carburants seulement.** Le bulletin publie l'Euro-super 95, le gazole et
- * le GPL. Le SP98, le E10 et le E85 n'y figurent pas, et leur accise n'est pas
- * devinée : la page dit leur absence plutôt que de la combler.
+ * **Deux carburants en pratique.** Le bulletin a une colonne pour l'Euro-super 95,
+ * le gazole et le GPL, mais la France n'a aucun tarif d'accise GPL publié — vérifié
+ * le 01/12/2026 sur les 46 lignes de son bloc, de 1992 à aujourd'hui. Le SP98, le
+ * E10 et le E85 n'ont même pas de colonne. La page affiche ce qu'elle sait
+ * décomposer et se tait sur le reste : une part de taxe devinée est une part
+ * fausse.
  */
 import {
   type Composition,
@@ -163,6 +166,12 @@ useHead({
               {{ prixLitre(exemple.prix_ttc_eur_l) }}, la différence entre les deux calculs est de
               {{ prixLitre(ecartTva) }}.
             </template>
+          </li>
+          <li>
+            <strong>Tous les carburants ne sont pas décomposables.</strong> Le bulletin de la
+            Commission publie le tarif d'accise de l'Euro-super&nbsp;95 et du gazole, et pas celui
+            du GPL pour la France. Le SP98, le E10 et le E85 n'y figurent pas du tout. Ils sont donc
+            absents de cette page plutôt que décomposés au jugé.
           </li>
           <li>
             <strong>Le reste est le produit</strong>, c'est-à-dire le pétrole raffiné, le transport
