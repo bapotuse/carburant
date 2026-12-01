@@ -24,11 +24,15 @@ est donc la derniere valeur non vide de **sa colonne**, pas la valeur lue sur la
 ligne la plus recente. Lu autrement, le chargement s'arrete sur une cellule vide,
 ce qui est arrive le 01/12/2026, au premier passage sur les vraies donnees.
 
-**Deux carburants en pratique.** Le bulletin a une colonne pour l'Euro-super 95, le
-gazole et le GPL, mais **la France n'a aucun tarif d'accise GPL publie** : les 46
-lignes de son bloc laissent cette colonne vide, de 1992 a aujourd'hui. On ne le
-devine pas, on ne le publie pas -- comme le SP98, le E10 et le E85, qui n'ont meme
-pas de colonne. Un tarif d'accise devine est un tarif faux.
+**Trois carburants.** Le bulletin a une colonne pour l'Euro-super 95, le gazole et
+le GPL, et les trois sont decomposes -- verifie en production le 01/12/2026 :
+0,6902, 0,6075 et 0,1154 EUR/L d'accise, somme des parts exacte au centieme de
+centime. Le SP98, le E10 et le E85 n'ont pas de colonne : on ne les devine pas, on
+ne les publie pas. Un tarif d'accise devine est un tarif faux.
+
+Si une colonne venait a ne plus etre renseignee pour la France, le carburant sort du
+resultat avec un avertissement, plutot que de faire echouer tout le chargement sur
+une cellule vide -- ce qui est arrive le 01/12/2026, avant la correction.
 
 **Aucune dependance ajoutee.** Un `.xlsx` est un zip de XML : la bibliotheque
 standard suffit, et `openpyxl` ne se justifie pas pour un fichier par semaine.

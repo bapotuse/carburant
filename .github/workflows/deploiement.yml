@@ -278,7 +278,12 @@ jobs:
         env:
           BASE_URL: ${{ vars.CARBURANT_SITE_URL || env.SITE_PAR_DEFAUT }}
           JALON: production
-        run: pnpm exec playwright test --config playwright.captures.config.ts --trace off accueil.spec
+          # En production, la composition du prix doit etre la : la page a vecu trois
+          # jours en « pas disponible » sans qu'aucun deploiement ne s'en plaigne.
+          COMPOSITION_ATTENDUE: '1'
+        run: |
+          pnpm exec playwright test --config playwright.captures.config.ts --trace off \
+            accueil.spec prix.spec
 
       - name: Garder les captures
         if: always()

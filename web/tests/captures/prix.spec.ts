@@ -25,6 +25,14 @@ test('la page dit où part l’argent, ou dit qu’elle ne sait pas', async ({ p
   const blocs = page.locator('.prix__bloc')
   const avecDonnees = (await blocs.count()) > 0
 
+  // **En production, la donnée est exigée.** Sans cette ligne, le test passe par sa
+  // branche « pas disponible » et un déploiement resterait vert alors que la page
+  // ne montre plus rien — c'est exactement l'état dans lequel elle a vécu trois
+  // jours, faute d'avoir lancé `etl fiscalite` sur le VPS.
+  if (process.env.COMPOSITION_ATTENDUE) {
+    expect(avecDonnees, 'la composition du prix a disparu de la production').toBe(true)
+  }
+
   if (avecDonnees) {
     // Les parts d'un bloc font 100 % : la barre ne doit pas mentir sur ce qu'elle
     // montre, et un arrondi qui dérape se verrait tout de suite.

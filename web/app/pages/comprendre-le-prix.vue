@@ -169,9 +169,9 @@ useHead({
           </li>
           <li>
             <strong>Tous les carburants ne sont pas décomposables.</strong> Le bulletin de la
-            Commission publie le tarif d'accise de l'Euro-super&nbsp;95 et du gazole, et pas celui
-            du GPL pour la France. Le SP98, le E10 et le E85 n'y figurent pas du tout. Ils sont donc
-            absents de cette page plutôt que décomposés au jugé.
+            Commission publie le tarif d'accise de l'Euro-super&nbsp;95, du gazole et du GPL, et de
+            rien d'autre&nbsp;: le SP98, le E10 et le E85 n'y figurent pas. Ils sont donc absents de
+            cette page plutôt que décomposés au jugé.
           </li>
           <li>
             <strong>Le reste est le produit</strong>, c'est-à-dire le pétrole raffiné, le transport
