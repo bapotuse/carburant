@@ -69,7 +69,9 @@ test('aucun débordement horizontal, et le pied de page mène quelque part', asy
   )
   expect(debordement).toBeLessThanOrEqual(0)
 
-  await page.getByRole('link', { name: 'Méthodologie' }).click()
+  // `exact` : la page porte aussi « Voir la méthodologie » dans son message
+  // d'indisponibilité. Le lien visé est celui du pied de page.
+  await page.getByRole('link', { name: 'Méthodologie', exact: true }).click()
   await expect(page).toHaveURL(/\/a-propos$/)
 })
 
