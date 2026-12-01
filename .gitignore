@@ -48,3 +48,9 @@ infra/docker/ca/*.crt
 # Sorties de travail de Playwright (contextes d'erreur, traces) : les captures
 # elles-memes sont versionnees, pas ce dossier.
 docs/captures/.playwright/
+
+# Les PNG bruts de Playwright sont des intermediaires : `compresser_captures.py`
+# les convertit en WebP et les efface. Seuls les WebP sont versionnes -- 48 Mo
+# de PNG pour 8 Mo de WebP. Les croquis de `docs/croquis/`, eux, sont des
+# livrables et restent suivis.
+docs/captures/**/*.png
