@@ -25,6 +25,16 @@ import {
 
 const chiffres = ref<Anecdotes | null>(null)
 
+/**
+ * Vrai tant que l'appel n'a pas abouti — et la place est **réservée** pendant ce
+ * temps.
+ *
+ * Sans cela le bloc n'existait pas, puis apparaissait d'un coup : 275 px poussés
+ * vers le bas, et un décalage cumulé de **0,297** mesuré par Lighthouse, pour un
+ * budget de 0,1. Le contenu d'en dessous sautait sous les yeux du lecteur.
+ */
+const charge = ref(true)
+
 /** Code de département -> nom, pour ne pas afficher « le 35 » tout court. */
 const noms = ref<Record<string, string>>({})
 
@@ -46,6 +56,7 @@ onMounted(async () => {
     // Sans la liste, le code seul reste lisible.
     noms.value = {}
   }
+  charge.value = false
 })
 
 /**
@@ -70,7 +81,21 @@ const quelqueChose = computed(() =>
 </script>
 
 <template>
-  <section v-if="quelqueChose" class="chiffres" aria-labelledby="titre-chiffres">
+  <!-- La place du bloc, réservée pendant le chargement. Quatre lignes : c'est le
+       nombre d'anecdotes que l'API calcule, et la hauteur qu'elles occupent. Le
+       titre est déjà le vrai : il ne dépend d'aucune donnée. -->
+  <section v-if="charge" class="chiffres" aria-labelledby="titre-chiffres" aria-busy="true">
+    <h2 id="titre-chiffres">Aujourd'hui</h2>
+    <p class="lecteur-seul">Chargement des chiffres du jour…</p>
+    <ul class="chiffres__liste" aria-hidden="true">
+      <li v-for="n in 4" :key="n" class="chiffres__attente">
+        <span class="chiffres__trait" />
+        <span class="chiffres__trait chiffres__trait--court" />
+      </li>
+    </ul>
+  </section>
+
+  <section v-else-if="quelqueChose" class="chiffres" aria-labelledby="titre-chiffres">
     <h2 id="titre-chiffres">Aujourd'hui</h2>
 
     <ul class="chiffres__liste">
@@ -150,6 +175,25 @@ h2 {
 
 .chiffres__liste strong {
   font-variant-numeric: tabular-nums;
+}
+
+/* Deux traits par ligne, à la hauteur du texte qu'ils remplacent : la place est
+   réservée, et rien ne bouge quand les vrais chiffres arrivent. Pas d'animation
+   de pulsation — elle attire l'œil sur une attente, ce qui l'allonge. */
+.chiffres__attente {
+  display: grid;
+  gap: var(--e-2);
+}
+
+.chiffres__trait {
+  display: block;
+  block-size: 0.85em;
+  background: var(--ligne);
+  border-radius: 2px;
+}
+
+.chiffres__trait--court {
+  inline-size: 62%;
 }
 
 .chiffres__date {

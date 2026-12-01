@@ -234,3 +234,24 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
   `rel="prefetch"` avec les `modulepreload`, alors qu'un prefetch part a l'inactivite et
   peut ne jamais partir. Mesure corrigee : la carte bloque sur **90 Ko**, comme
   l'accueil, et prefetche 582 Ko. Elle a donc enfin un plafond (120 Ko).
+- **Les deux polices de la paire sont prechargees**, pas seulement celle des prix. Avec
+  `font-display: swap`, la police de texte arrivait apres la premiere peinture et tout
+  le texte refluait : Lighthouse mesurait **0,148** de decalage cumule sur l'accueil
+  pour un budget de 0,1. Invisible sur une machine ou la police est en cache -- donc
+  jamais chez un premier visiteur. Corrige : accueil **94 -> 98** en performance,
+  CLS **0,148 -> 0,090**, et **0,000** sur les quatre autres pages.
+- **Les chiffres du jour passent en dernier sur l'accueil**, apres l'anecdote. Ils
+  arrivent apres la page et leur bloc grandit de 200 px : places avant, ils faisaient
+  sauter tout ce qui suit. Un squelette reserve le reste.
+- **Lighthouse CI mesure les budgets, pas seulement les scores.** L'accueil tenait 94
+  en performance **avec** un CLS trois fois au-dessus du seuil : un score global
+  compense, un budget non. `cumulative-layout-shift` et `largest-contentful-paint`
+  sont donc des assertions a part.
+- **`/carte` n'est pas dans la liste Lighthouse.** Son score de performance dirait
+  surtout le poids d'une carte vectorielle. Elle est tenue par son budget JS mesure
+  page par page et par ses tests d'accessibilite.
+- **`target-size` d'axe est ecartee sur l'accueil charge, et la seulement.** axe mesure
+  une page a une seule position de defilement : la barre collante recouvre le troisieme
+  « Y aller » a cet instant. Remplacee par une verification plus forte -- en bas du
+  document, la ou scroller ne degage plus rien, le dernier lien n'est recouvert d'aucun
+  pixel.

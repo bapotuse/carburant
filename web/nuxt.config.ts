@@ -47,13 +47,24 @@ export default defineNuxtConfig({
         { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/icones/favicon-32.png' },
         { rel: 'apple-touch-icon', href: '/icones/icone-192.png' },
-        // Seule la police des prix est prechargee : les autres arrivent en `swap`.
-        // La paire retenue apres validation remplacera celle-ci.
+        // **Les deux polices de la paire retenue sont prechargees**, et pas
+        // seulement celle des prix. Avec `font-display: swap`, une police qui
+        // arrive apres la premiere peinture fait refluer tout le texte : Lighthouse
+        // mesurait un decalage cumule de 0,148 sur l'accueil, pour un budget de 0,1.
+        // Le defaut est invisible sur une machine ou la police est en cache, ce qui
+        // est exactement le cas de la notre et jamais celui d'un premier visiteur.
         {
           rel: 'preload',
           as: 'font',
           type: 'font/woff2',
           href: '/polices/newsreader-latin-wght-normal.woff2',
+          crossorigin: 'anonymous',
+        },
+        {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: '/polices/source-sans-3-latin-wght-normal.woff2',
           crossorigin: 'anonymous',
         },
       ],

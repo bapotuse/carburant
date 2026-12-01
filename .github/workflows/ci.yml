@@ -187,6 +187,48 @@ jobs:
           fi
           echo "Contrat et anecdotes a jour."
 
+  lighthouse:
+    name: Lighthouse — 90 dans les quatre categories, sur chaque page
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          # La version vient du `packageManager` de web/package.json, comme pour le
+          # job front : la redeclarer ici la ferait diverger.
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Installer les dependances
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Construire le site
+        working-directory: web
+        run: pnpm build
+
+      - name: Mesurer
+        working-directory: web
+        # L'API n'est pas joignable ici : les pages rendent leur etat sans donnees et
+        # chargent exactement les memes modules. C'est le poids du code qu'on mesure,
+        # pas celui de la donnee -- comme pour le budget JS.
+        run: pnpm lighthouse
+
+      - name: Les rapports, en cas d'echec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: web/.lighthouseci/
+          retention-days: 7
+
   infra:
     name: Infra — compose, Caddy, cron
     runs-on: ubuntu-latest

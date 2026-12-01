@@ -108,9 +108,15 @@ useHead({
         </p>
         <hr class="marquage" />
 
-        <ChiffresDuJour />
-
+        <!-- **L'anecdote avant les chiffres, et ce n'est pas un choix de goût.**
+             Les chiffres du jour arrivent après la page : leur bloc grandit de
+             200 px quand l'API répond, et tout ce qui est en dessous saute. Mesuré :
+             un décalage cumulé de 0,297 pour un budget de 0,1. Placés en dernier,
+             ils ne poussent plus que le pied de page, sous la ligne de flottaison.
+             Le squelette de `ChiffresDuJour` réserve le reste. -->
         <AnecdoteDuJour />
+
+        <ChiffresDuJour />
 
         <PiedDePage />
       </section>
