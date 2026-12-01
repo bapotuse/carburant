@@ -12,6 +12,7 @@ from carburant_api.limite import (
     Limiteur,
     MiddlewareLimite,
     adresse_cliente,
+    interne,
     limite_configuree,
 )
 from fastapi import FastAPI
@@ -172,3 +173,44 @@ def test_la_boucle_locale_avec_un_proxy_est_limitee() -> None:
     assert client.get("/v1/essai", headers=entetes).status_code == 200
     assert client.get("/v1/essai", headers=entetes).status_code == 200
     assert client.get("/v1/essai", headers=entetes).status_code == 429
+
+
+# ------------------------------------------------- ce qui vient de l'interieur
+@pytest.mark.parametrize(
+    "adresse",
+    ["127.0.0.1", "::1", "172.18.0.1", "10.0.0.5", "192.168.1.20", "fd00::1"],
+)
+def test_une_adresse_privee_sans_en_tete_est_exemptee(adresse: str) -> None:
+    """Le rendu serveur appelle l'API depuis le reseau Docker, pas depuis la boucle.
+
+    L'exemption ne regardait que `127.0.0.1` et `::1`. Les requetes du conteneur web
+    arrivaient donc de `172.18.0.1` et etaient comptees -- **toutes sous la meme
+    adresse**. Mesure du 01/12/2026 : 116 refus en vingt minutes pendant une suite de
+    captures, et le visiteur voyait « Le site a flanche ».
+    """
+    assert interne(adresse), adresse
+
+
+@pytest.mark.parametrize(
+    "adresse",
+    # Des adresses **reellement routables**. Les plages de documentation
+    # (203.0.113.0/24, 2001:db8::/32) comptent comme privees pour `ipaddress` : les
+    # prendre pour exemples faisait echouer ce test au premier essai, et c'est tant
+    # mieux -- elles n'arrivent jamais d'Internet.
+    ["8.8.8.8", "93.184.216.34", "2606:4700:4700::1111", "inconnu"],
+)
+def test_une_adresse_publique_reste_comptee(adresse: str) -> None:
+    """L'exemption ne doit pas devenir un trou : seul le reseau prive y a droit."""
+    assert not interne(adresse)
+
+
+def test_un_appel_public_sans_en_tete_est_bien_compte() -> None:
+    """Depuis une adresse publique, sans en-tete transmis, la limite s'applique.
+
+    C'est le cas qu'une exemption trop large laisserait passer : si l'API publiait
+    un port, un client direct echapperait au compteur.
+    """
+    client = TestClient(_app_minimale(Limiteur(limite=2)), client=("93.184.216.34", 1234))
+    assert client.get("/v1/essai").status_code == 200
+    assert client.get("/v1/essai").status_code == 200
+    assert client.get("/v1/essai").status_code == 429

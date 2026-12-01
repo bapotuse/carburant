@@ -87,13 +87,34 @@ export function baseApi(): string {
   return import.meta.server ? config.apiBaseInterne : config.public.apiBase
 }
 
+/**
+ * Les en-têtes d'un appel, avec l'adresse du visiteur quand c'est le serveur qui
+ * appelle.
+ *
+ * **Sans cela, tout le rendu serveur compte pour un seul visiteur.** Les requêtes
+ * partent du conteneur web vers l'API sur le réseau Docker : elles arrivent toutes
+ * avec la même adresse source, et la limitation de débit — 120 requêtes par minute
+ * et par adresse — les additionne. Mesuré le 01/12 : 116 refus en vingt minutes
+ * pendant une suite de captures, et le visiteur voyait « Le site a flanché ».
+ *
+ * On transmet donc le `X-Forwarded-For` que Caddy a posé. Chaque visiteur retrouve
+ * son propre compteur, et la limitation protège ce qu'elle doit protéger.
+ */
+function entetes(): HeadersInit {
+  const base: Record<string, string> = { Accept: 'application/json' }
+  if (!import.meta.server) return base
+  const transmis = useRequestHeaders(['x-forwarded-for'])['x-forwarded-for']
+  if (transmis) base['X-Forwarded-For'] = transmis
+  return base
+}
+
 async function appeler<T>(chemin: string, parametres: Record<string, string>): Promise<T> {
   const base = baseApi()
   const url = `${base}${chemin}?${new URLSearchParams(parametres)}`
 
   let reponse: Response
   try {
-    reponse = await fetch(url, { headers: { Accept: 'application/json' } })
+    reponse = await fetch(url, { headers: entetes() })
   } catch {
     throw new ErreurReseau()
   }

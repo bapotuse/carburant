@@ -22,6 +22,7 @@ débit deviendrait elle-même le vecteur de déni de service.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import time
@@ -44,17 +45,32 @@ FENETRE_SECONDES: Final = 60.0
 ADRESSES_MAX: Final = 20_000
 """Au-delà, les plus anciennes sont oubliées. Borne la mémoire du compteur."""
 
-BOUCLE_LOCALE: Final = frozenset({"127.0.0.1", "::1"})
-"""Adresses de boucle locale, exemptées quand la requête n'a **pas** traversé le proxy.
 
-Ce n'est pas un trou : l'API ne publie aucun port, donc tout trafic public passe par
-Caddy, qui se présente avec l'adresse de **son** conteneur et pose un
-`X-Forwarded-For`. Une requête qui arrive sans cet en-tête depuis la boucle locale
-vient donc de l'intérieur du conteneur de l'API lui-même : la sonde de Docker, ou un
-script de maintenance. Une requête publique ne peut pas se faire passer pour
-celle-là, puisqu'elle arrive forcément avec un `X-Forwarded-For`, qui la ramène au
-cas général.
-"""
+def interne(adresse: str) -> bool:
+    """L'adresse est-elle celle d'une machine du réseau privé ?
+
+    Exemptées **seulement** quand la requête n'a pas traversé le proxy, c'est-à-dire
+    qu'elle ne porte pas de `X-Forwarded-For`.
+
+    Ce n'est pas un trou : l'API ne publie aucun port, donc tout trafic public passe
+    par Caddy, qui pose un `X-Forwarded-For`. Une requête sans cet en-tête et venant
+    d'une adresse privée vient forcément de l'intérieur — la sonde de Docker, le
+    serveur MCP, un script de maintenance. Une requête publique ne peut pas se faire
+    passer pour celle-là : elle arrive avec un `X-Forwarded-For`, qui la ramène au
+    cas général.
+
+    **La boucle locale ne suffisait pas.** Le rendu serveur appelle l'API depuis le
+    conteneur web, dont l'adresse est celle du réseau Docker : ses requêtes étaient
+    comptées, et toutes sous la **même** adresse. Mesuré le 01/12/2026 : 116 refus
+    en vingt minutes, et le visiteur voyait « Le site a flanché ». Le rendu serveur
+    transmet désormais le `X-Forwarded-For` du visiteur ; cette exemption reste pour
+    ce qui n'en a pas, comme la sonde de vivacité.
+    """
+    try:
+        return ipaddress.ip_address(adresse).is_private or adresse == "unknown"
+    except ValueError:
+        # Un nom d'hôte, ou « inconnu » : on ne devine pas, on applique la limite.
+        return False
 
 
 @dataclass
@@ -178,7 +194,7 @@ class MiddlewareLimite:
         entetes = Headers(scope=scope)
         client = scope.get("client")
         repli = client[0] if client else "inconnu"
-        if not entetes.get("x-forwarded-for") and repli in BOUCLE_LOCALE:
+        if not entetes.get("x-forwarded-for") and interne(repli):
             await self.app(scope, receive, send)
             return
 
