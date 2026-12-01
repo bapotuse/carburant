@@ -127,10 +127,18 @@ sauvegarder() {
   # en 2, et avec `pipefail` le script s'arrete. C'est ce qui est arrive au premier
   # vrai passage -- le dump etait ecrit et verifie, et la rotation a echoue parce
   # qu'aucun lien hebdomadaire n'existait encore, un lundi.
+  #
+  # **On garde N jours, pas N fichiers.** Trois executions dans la meme heure, le
+  # 01/12, ont occupe trois des quatre places : il restait un seul jour d'historique
+  # pour 1,5 Go. « Quotidiennes » veut dire des jours differents. On ne retient donc
+  # que la derniere de chaque journee, et les N dernieres journees.
   local gardees
   gardees=$(mktemp)
-  find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump' -printf '%T@ %p\n' \
-    | sort -rn | head -n "$QUOTIDIENNES" | cut -d' ' -f2- >> "$gardees"
+  find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump' -printf '%f\n' \
+    | sort -r \
+    | awk -F'carburant-' '{jour = substr($2, 1, 10); if (!(jour in vu)) { vu[jour] = 1; print }}' \
+    | head -n "$QUOTIDIENNES" \
+    | while read -r nom; do echo "$DEPOT/$nom"; done >> "$gardees"
   find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -type l -printf '%T@ %p\n' \
     | sort -rn | head -n "$HEBDOMADAIRES" | cut -d' ' -f2- \
     | while read -r lien; do readlink -f "$lien"; done >> "$gardees"
