@@ -1,0 +1,126 @@
+name: Surveillance
+
+# Le « dead man's switch » du projet, sans aucun compte a creer.
+#
+# `docs/specs/infra.md` propose healthchecks.io : l'ETL envoie un signal apres
+# chaque collecte reussie, et l'absence de signal alerte. Ce service demande un
+# compte a Baptiste. En attendant -- et peut-etre a sa place -- GitHub Actions fait
+# le meme travail : il interroge le site toutes les demi-heures et **ouvre une
+# issue** s'il ne va pas. Baptiste recoit une notification GitHub, qui est le seul
+# canal dont il dispose deja.
+#
+# Ce qui est surveille, et pourquoi chacun :
+#   - l'accueil repond en HTTPS         : le site est en ligne
+#   - `/v1/sante` dit `ok`              : la base repond ET la collecte est fraiche
+#   - `/v1/meta` donne des stations     : la base n'est pas vide
+#   - le certificat expire dans > 10 j  : Caddy renouvelle seul, mais on veut le
+#                                         savoir avant le visiteur si ca coince
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+
+permissions:
+  issues: write
+
+concurrency:
+  group: surveillance
+  cancel-in-progress: true
+
+env:
+  SITE: https://carburant.144-24-195-97.sslip.io
+
+jobs:
+  verifier:
+    name: Le site repond, et dit la verite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Interroger
+        id: sonde
+        run: |
+          set -u
+          SITE="${{ vars.CARBURANT_SITE_URL || env.SITE }}"
+          echo "site=$SITE" >> "$GITHUB_OUTPUT"
+          ennuis=""
+
+          # L'accueil. `--fail` ne suffit pas : on veut le code pour le dire.
+          code=$(curl -sS -o /tmp/accueil.html -w '%{http_code}' --max-time 25 "$SITE/" || echo 000)
+          echo "accueil : $code"
+          [ "$code" = "200" ] || ennuis="$ennuis\n- l'accueil repond $code"
+          grep -q "Où faire le plein" /tmp/accueil.html 2>/dev/null \
+            || ennuis="$ennuis\n- l'accueil ne contient pas son titre"
+
+          # La sante. 503 = degrade : base injoignable, ou collecte trop vieille.
+          code=$(curl -sS -o /tmp/sante.json -w '%{http_code}' --max-time 25 "$SITE/v1/sante" || echo 000)
+          echo "sante : $code $(cat /tmp/sante.json 2>/dev/null)"
+          [ "$code" = "200" ] || ennuis="$ennuis\n- /v1/sante repond $code : \`$(cat /tmp/sante.json 2>/dev/null | head -c 300)\`"
+
+          # Les donnees. Une base vide repond 200 : il faut compter.
+          stations=$(curl -sS --max-time 25 "$SITE/v1/meta" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("stations_actives", 0))' 2>/dev/null || echo 0)
+          echo "stations : $stations"
+          [ "$stations" -gt 5000 ] 2>/dev/null \
+            || ennuis="$ennuis\n- /v1/meta annonce $stations stations actives"
+
+          # Le certificat. Caddy le renouvelle seul ; on veut le savoir si non.
+          hote=$(echo "$SITE" | sed -E 's#^https?://##; s#/.*##')
+          fin=$(echo | openssl s_client -servername "$hote" -connect "$hote:443" 2>/dev/null \
+            | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+          if [ -n "$fin" ]; then
+            jours=$(( ( $(date -d "$fin" +%s) - $(date +%s) ) / 86400 ))
+            echo "certificat : $jours jours"
+            [ "$jours" -gt 10 ] || ennuis="$ennuis\n- le certificat expire dans $jours jours"
+          else
+            ennuis="$ennuis\n- le certificat n'a pas pu etre lu"
+          fi
+
+          if [ -n "$ennuis" ]; then
+            {
+              echo 'ennuis<<FIN'
+              printf '%b\n' "$ennuis"
+              echo FIN
+            } >> "$GITHUB_OUTPUT"
+            printf '%b\n' "$ennuis"
+            exit 1
+          fi
+          echo "Tout va bien."
+
+      - name: Ouvrir une issue, ou reveiller celle qui existe
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENNUIS: ${{ steps.sonde.outputs.ennuis }}
+          SITE: ${{ steps.sonde.outputs.site }}
+        run: |
+          set -eu
+          TITRE="Le site ne repond plus comme il faut"
+          # Une seule issue ouverte a la fois : une panne d'une nuit ouvrirait
+          # seize issues identiques, et la notification deviendrait du bruit.
+          numero=$(gh issue list --state open --search "$TITRE in:title" \
+            --json number --jq '.[0].number // empty' || true)
+          corps=$(printf '%s\n\n%s\n\n%s\n' \
+            "Constate le $(date -u '+%d/%m/%Y a %H:%M UTC') sur $SITE :" \
+            "$ENNUIS" \
+            "[Le journal de la verification](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})")
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "$corps"
+          else
+            gh issue create --title "$TITRE" --body "$corps" --label surveillance 2>/dev/null \
+              || gh issue create --title "$TITRE" --body "$corps"
+          fi
+
+      - name: Refermer l'issue si tout est revenu
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TITRE="Le site ne repond plus comme il faut"
+          numero=$(gh issue list --state open --search "$TITRE in:title" \
+            --json number --jq '.[0].number // empty' || true)
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "Tout est revenu, constate le $(date -u '+%d/%m/%Y a %H:%M UTC')."
+            gh issue close "$numero"
+          fi
