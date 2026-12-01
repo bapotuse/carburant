@@ -197,6 +197,7 @@ Chaque décision est datée et justifiée dans
 | [`docs/anti-patterns-ia.md`](docs/anti-patterns-ia.md) | 96 signes du design « généré », et ce qu'on fait à la place |
 | [`docs/propositions-design.md`](docs/propositions-design.md) | objets 3D et détails « univers carburant », avec leur coût mobile |
 | [`docs/comprendre-le-projet.md`](docs/comprendre-le-projet.md) | le projet expliqué simplement, pour un entretien |
+| [`docs/restauration.md`](docs/restauration.md) | que faire si la base est perdue — et pourquoi, le plus souvent, il ne faut pas restaurer |
 | `docs/specs/` | spécifications : données, API et MCP, web, infrastructure |
 
 ## Sources et licences
