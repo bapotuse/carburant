@@ -44,7 +44,7 @@ useHead({ title: `${titre.value} — Carburant` })
       <ul class="erreur__liens">
         <li><NuxtLink to="/">Chercher une station</NuxtLink></li>
         <li><NuxtLink to="/carte">Voir la carte</NuxtLink></li>
-        <li><NuxtLink to="/a-propos">Méthodologie et sources</NuxtLink></li>
+        <li><NuxtLink to="/a-propos">Méthodologie</NuxtLink></li>
       </ul>
     </main>
   </div>

@@ -12,6 +12,12 @@ une rotation de teinte les rendrait indiscernables. La table dit, couleur par
 couleur, ce que devient chacune — et le script **échoue** si l'amont en introduit une
 qu'elle ne connaît pas, plutôt que de la laisser passer en gris.
 
+**Les etiquettes passent en francais.** Le style amont affiche
+`coalesce(name_en, name)` : sur une carte de Marseille, cela donnait « 2ND
+ARRONDISSEMENT », « 6TH ARRONDISSEMENT ». On remplace par `coalesce(name:fr, name)`.
+La correction vit ici et non dans le JSON produit : celui-ci est **regenere** a
+chaque passage, et une retouche a la main disparaitrait au premier `--amont` suivant.
+
 **Deux styles, pas un.** Une carte crème dans une page en thème sombre fait une
 lampe-torche au milieu de la nuit — c'est la première chose que montrait la capture
 en thème sombre. Les deux styles sortent de la **même** table, paramétrée par une
@@ -164,6 +170,28 @@ def table(p: Palette) -> dict[str, str]:
 
 MOTIF_COULEUR: Final = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\))$")
 
+#: Ce que l'amont ecrit pour choisir un libelle, et ce qu'on veut a la place.
+ETIQUETTE_AMONT: Final = ["coalesce", ["get", "name_en"], ["get", "name"]]
+ETIQUETTE_FR: Final = ["coalesce", ["get", "name:fr"], ["get", "name"]]
+
+
+def franciser(valeur: Any, remplacees: list[int]) -> Any:
+    """Remplace le choix de libelle anglais par son equivalent francais.
+
+    On compare l'expression **entiere** plutot que de remplacer la chaine
+    « name_en » partout : une substitution textuelle toucherait aussi un champ qui
+    s'appellerait `name_entrance`, et laisserait passer une expression de forme
+    differente sans le dire. Ici, ce qu'on n'a pas reconnu se compte.
+    """
+    if valeur == ETIQUETTE_AMONT:
+        remplacees.append(1)
+        return list(ETIQUETTE_FR)
+    if isinstance(valeur, dict):
+        return {cle: franciser(sous, remplacees) for cle, sous in valeur.items()}
+    if isinstance(valeur, list):
+        return [franciser(sous, remplacees) for sous in valeur]
+    return valeur
+
 
 def recolorer(valeur: Any, couleurs: dict[str, str], inconnues: set[str]) -> Any:
     """Remplace récursivement les couleurs, en notant celles qu'on ne connaît pas."""
@@ -184,8 +212,17 @@ def recolorer(valeur: Any, couleurs: dict[str, str], inconnues: set[str]) -> Any
 def ecrire(style: dict[str, Any], palette: Palette, amont: str, chemin: Path) -> int:
     """Écrit une variante. Renvoie le nombre de couleurs inconnues rencontrées."""
     inconnues: set[str] = set()
+    remplacees: list[int] = []
     recolore = dict(style)
-    recolore["layers"] = recolorer(style["layers"], table(palette), inconnues)
+    couches = franciser(style["layers"], remplacees)
+    if not remplacees:
+        print(
+            f"[{palette.nom}] aucune etiquette anglaise trouvee : l'amont a change de "
+            "forme, les libelles resteraient en anglais.",
+            file=sys.stderr,
+        )
+        return 1
+    recolore["layers"] = recolorer(couches, table(palette), inconnues)
     if inconnues:
         # On refuse plutôt que de laisser une couleur de l'amont traverser : une
         # seule suffit à poser un gris froid au milieu d'une carte crème.
@@ -210,7 +247,10 @@ def ecrire(style: dict[str, Any], palette: Palette, amont: str, chemin: Path) ->
         json.dumps(recolore, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(f"{chemin} ecrit : {len(recolore['layers'])} couches recolorees.")
+    print(
+        f"{chemin} ecrit : {len(recolore['layers'])} couches recolorees, "
+        f"{len(remplacees)} etiquettes passees en francais."
+    )
     return 0
 
 

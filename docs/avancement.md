@@ -1,18 +1,19 @@
 # Avancement
 
 ## Prochaine action
-**Le Jalon 5 continue. Toutes les pages existent.** Reste, dans l'ordre :
+**Le Jalon 5 attend Baptiste.** Toutes les pages existent, la revue de design est
+passee et ses ecarts bloquants sont corriges. Deux validations de gout partent
+ensemble : les **maquettes mobiles** et le choix de l'**objet 3D**.
 
-1. **Soumettre a Baptiste les maquettes mobiles** de l'accueil et de la carte --
-   c'est la validation de gout du jalon. Les captures sont pretes dans
-   `docs/captures/J5/`.
-2. Lancer `etl fiscalite` **sur le VPS** (workflow « Composition du prix ») : la page
+Ce qui reste ensuite, sans lui :
+
+1. Lancer `etl fiscalite` **sur le VPS** (workflow « Composition du prix ») : la page
    `/comprendre-le-prix` affiche « pas disponible » tant que la commande n'a pas
    tourne, parce que `energy.ec.europa.eu` n'est pas joignable d'ici.
-3. Les details « univers carburant », la 3D (validation de gout), et les anecdotes
-   **editoriales** -- `data/anecdotes.yaml` est toujours vide, et rien ne se publie
-   sans source.
-4. La revue `revue-design`, avant la validation.
+2. L'objet 3D retenu, avec ses replis statiques.
+3. Les anecdotes **editoriales** -- `data/anecdotes.yaml` est toujours vide, et rien
+   ne se publie sans source.
+4. La jauge d'autonomie, a brancher sur la carte.
 
 La **jauge d'autonomie** reste a brancher sur la carte : le composant existe depuis le
 Jalon 0, l'API a `/v1/stations/meilleure`.
@@ -299,7 +300,11 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
       script, service worker écrit à la main. Aucune réponse d'API en cache.
 - [x] **Anecdotes calculées** — 29/11/2026, les chiffres du jour sur l'accueil,
       chargés après la page. *Les anecdotes **éditoriales** restent à sourcer.*
-- [ ] Revue `revue-design` sans écart bloquant
+- [x] **Revue `revue-design`** — 01/12/2026, menée par un relecteur qui n'avait pas
+      écrit les pages. **Un seul « enfreint » en A/B/C** (C1, l'accueil), deux
+      bloquants d'usage, sept importants, quatorze détails. Tous corrigés sauf ceux
+      qui ne se tranchent pas sur capture — le glissement de la carte au doigt et le
+      comportement réel de la feuille au pouce, à vérifier sur l'iPhone de Baptiste.
 
 Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; aucune violation axe ; parcours Playwright principaux verts sur iPhone SE, Pixel 7 et bureau ; captures dans `docs/captures/J5/`.
 

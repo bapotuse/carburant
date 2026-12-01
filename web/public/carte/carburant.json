@@ -1861,7 +1861,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -1923,7 +1923,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -1998,7 +1998,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2056,7 +2056,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2147,7 +2147,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2224,7 +2224,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2536,7 +2536,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2609,7 +2609,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2694,7 +2694,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2778,7 +2778,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2849,7 +2849,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -2946,7 +2946,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -3047,7 +3047,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -3135,7 +3135,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -3217,7 +3217,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -3298,7 +3298,7 @@
       "coalesce",
       [
        "get",
-       "name_en"
+       "name:fr"
       ],
       [
        "get",
@@ -3340,7 +3340,7 @@
   "carburant:amont": "https://tiles.openfreemap.org/styles/positron",
   "carburant:licence": "OpenFreeMap, données OpenStreetMap sous ODbL",
   "carburant:palette": "clair",
-  "carburant:recolore_le": "2026-11-29"
+  "carburant:recolore_le": "2026-12-01"
  },
  "name": "Carburant (clair)",
  "sources": {

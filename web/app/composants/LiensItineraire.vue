@@ -11,6 +11,10 @@
  * fraction de seconde après l'affichage — exactement sous le pouce, et exactement au
  * moment où on appuie. Lire l'en-tête donne le même ordre des deux côtés.
  */
+// La liste des destinations vit dans `composables/itineraire.ts` : la fiche et les
+// listes de résultats doivent proposer le même ordre.
+import { destinations as listerDestinations } from '../composables/itineraire'
+
 const { latitude, longitude, nom } = defineProps<{
   latitude: number
   longitude: number
@@ -18,35 +22,8 @@ const { latitude, longitude, nom } = defineProps<{
   nom: string
 }>()
 
-interface Destination {
-  readonly cle: string
-  readonly libelle: string
-  readonly url: string
-}
-
 const entetes = useRequestHeaders(['user-agent'])
-/** Vrai pour iPhone, iPad et Mac : les appareils où Plans est préinstallé. */
-const pomme = computed(() => /iphone|ipad|ipod|macintosh/i.test(entetes['user-agent'] ?? ''))
-
-const destinations = computed<Destination[]>(() => {
-  const coordonnees = `${latitude},${longitude}`
-  const plans: Destination = {
-    cle: 'plans',
-    libelle: 'Plans',
-    url: `https://maps.apple.com/?daddr=${coordonnees}`,
-  }
-  const google: Destination = {
-    cle: 'google',
-    libelle: 'Google Maps',
-    url: `https://www.google.com/maps/dir/?api=1&destination=${coordonnees}`,
-  }
-  const waze: Destination = {
-    cle: 'waze',
-    libelle: 'Waze',
-    url: `https://waze.com/ul?ll=${coordonnees}&navigate=yes`,
-  }
-  return pomme.value ? [plans, google, waze] : [google, plans, waze]
-})
+const destinations = computed(() => listerDestinations(latitude, longitude, entetes['user-agent']))
 </script>
 
 <template>

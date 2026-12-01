@@ -11,17 +11,26 @@
  * `indisponibles` avec sa raison ; on l'omet, simplement. Rien n'est affiché à la
  * place, et surtout pas une valeur calculée sur trop peu de données.
  */
-import { type Anecdotes, anecdotes as lireAnecdotes } from '../composables/api'
+import { type Anecdotes, anecdotes as lireAnecdotes, departements } from '../composables/api'
 import {
   INSECABLE_ETROITE,
+  aVille,
   dateCourte,
   entier,
   euros,
   jourSemaine,
+  nombre,
   prixLitre,
 } from '../composables/formats'
 
 const chiffres = ref<Anecdotes | null>(null)
+
+/** Code de département -> nom, pour ne pas afficher « le 35 » tout court. */
+const noms = ref<Record<string, string>>({})
+
+function nomDepartement(code: string): string {
+  return noms.value[code] ? `${noms.value[code]} (${code})` : `le ${code}`
+}
 
 onMounted(async () => {
   try {
@@ -29,6 +38,13 @@ onMounted(async () => {
   } catch {
     // Un bloc d'anecdotes qui manque n'est pas une panne : la page se passe de lui.
     chiffres.value = null
+  }
+  try {
+    const liste = (await departements()).departements ?? []
+    noms.value = Object.fromEntries(liste.map((d) => [d.code, d.nom]))
+  } catch {
+    // Sans la liste, le code seul reste lisible.
+    noms.value = {}
   }
 })
 
@@ -59,10 +75,12 @@ const quelqueChose = computed(() =>
 
     <ul class="chiffres__liste">
       <li v-if="ecart">
+        <!-- `aVille` et non « à » : « à Les Sables-d'Olonne » est la même faute
+             que « près de Avenue du prado », corrigée au Jalon 1. -->
         <strong>{{ centimes(ecart.ecart_eur_l) }}</strong> séparent la station la moins chère de la
-        plus chère, {{ prixLitre(ecart.prix_min_eur_l) }} à {{ ecart.moins_chere?.ville }} contre
-        {{ prixLitre(ecart.prix_max_eur_l) }} à {{ ecart.plus_chere?.ville }}. Sur
-        {{ entier(ecart.stations) }} stations.
+        plus chère&nbsp;: {{ prixLitre(ecart.prix_min_eur_l) }}
+        {{ aVille(ecart.moins_chere?.ville ?? '') }} contre {{ prixLitre(ecart.prix_max_eur_l) }}
+        {{ aVille(ecart.plus_chere?.ville ?? '') }}. Sur {{ entier(ecart.stations) }} stations.
       </li>
 
       <li v-if="autoroute">
@@ -73,8 +91,8 @@ const quelqueChose = computed(() =>
       <!-- La moyenne nationale peut manquer : la comparaison disparaît alors, mais
            pas le chiffre départemental, qui se suffit. -->
       <li v-if="departement">
-        Le département le moins cher de la semaine est le
-        <strong>{{ departement.code_departement }}</strong>, à
+        Le département le moins cher de la semaine est
+        <strong>{{ nomDepartement(departement.code_departement) }}</strong>, à
         {{ prixLitre(departement.prix_median_eur_l)
         }}<template v-if="departement.prix_national_eur_l">
           contre {{ prixLitre(departement.prix_national_eur_l) }} en moyenne nationale</template
@@ -86,8 +104,10 @@ const quelqueChose = computed(() =>
            donne telle quelle plutôt que de taire un résultat qui ne dit rien. -->
       <li v-if="jour">
         Sur {{ entier(jour.semaines) }} semaines, le jour le moins cher est le
+        <!-- En centimes comme les deux premières lignes, et avec assez de
+             décimales pour que 0,065 centime ne devienne pas « 0,1 ». -->
         <strong>{{ jourSemaine(jour.jour_semaine) }}</strong> — de
-        {{ prixLitre(jour.ecart_eur_l) }} seulement.
+        {{ nombre(jour.ecart_eur_l * 100, 3) }}&nbsp;centime le litre seulement.
       </li>
     </ul>
 

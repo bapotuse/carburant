@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
-  INSECABLE_ETROITE as FINE,
   ageRelatif,
+  aVille,
   co2Kg,
   dateCourte,
   dateEtHeure,
   distanceKm,
   entier,
-  jourSemaine,
   euros,
+  INSECABLE_ETROITE as FINE,
+  jourSemaine,
   litres,
   nombre,
+  ordreDeGrandeur,
   prixLitre,
 } from '../../app/composables/formats'
 
@@ -82,7 +84,10 @@ describe('dates', () => {
 
   it('bascule bien en heure de Paris', () => {
     // Le 31 décembre à 23 h 30 UTC, il est déjà le 1er janvier à Paris.
-    expect(dateCourte(new Date('2025-12-31T23:30:00Z'))).toBe(`1${FINE}janv.`)
+    // « 1er » et non « 1 » : c'est la typographie française, corrigée le 01/12..
+    expect(dateCourte(new Date('2025-12-31T23:30:00Z'), new Date('2026-06-01T12:00:00Z'))).toBe(
+      `1er${FINE}janv.`,
+    )
   })
 
   it("décale de deux heures en été, pas d'une", () => {
@@ -145,5 +150,49 @@ describe('jourSemaine', () => {
   it('rend le nombre tel quel si la valeur sort des bornes', () => {
     expect(jourSemaine(0)).toBe('0')
     expect(jourSemaine(8)).toBe('8')
+  })
+})
+
+describe('aVille', () => {
+  it('contracte l’article des noms de communes', () => {
+    // « à Les Sables-d'Olonne » est la faute que la revue de design a relevée sur
+    // les chiffres du jour.
+    expect(aVille("Les Sables-d'Olonne")).toBe("aux Sables-d'Olonne")
+    expect(aVille('Le Havre')).toBe('au Havre')
+    expect(aVille('Le Mans')).toBe('au Mans')
+  })
+
+  it('laisse « à » devant les noms sans article contracté', () => {
+    expect(aVille('Marseille')).toBe('à Marseille')
+    expect(aVille('La Rochelle')).toBe('à La Rochelle')
+    expect(aVille("L'Isle-Adam")).toBe("à L'Isle-Adam")
+  })
+})
+
+describe('dateCourte', () => {
+  const REFERENCE = new Date('2026-11-29T12:00:00Z')
+
+  it('écrit « 1er » et non « 1 »', () => {
+    expect(dateCourte(new Date('2026-01-01T12:00:00Z'), REFERENCE)).toContain('1er')
+    // Et seulement le premier : le 11 reste « 11 ».
+    expect(dateCourte(new Date('2026-01-11T12:00:00Z'), REFERENCE)).not.toContain('1er')
+  })
+
+  it('ajoute l’année dès qu’elle n’est pas l’année courante', () => {
+    // Sur un site qui couvre vingt ans, « le 9 juil. » est ambigu.
+    expect(dateCourte(new Date('2025-07-09T12:00:00Z'), REFERENCE)).toContain('2025')
+    expect(dateCourte(new Date('2026-07-09T12:00:00Z'), REFERENCE)).not.toContain('2026')
+  })
+})
+
+describe('ordreDeGrandeur', () => {
+  it('ne met pas sept chiffres significatifs derrière un « environ »', () => {
+    expect(ordreDeGrandeur(4_824_711)).toBe('4,8 millions')
+    expect(ordreDeGrandeur(64_062_124)).toBe('64,1 millions')
+  })
+
+  it('arrondit au millier entre dix mille et un million', () => {
+    expect(ordreDeGrandeur(9825)).toBe('9\u202f825')
+    expect(ordreDeGrandeur(123_456)).toBe('123\u202f000')
   })
 })

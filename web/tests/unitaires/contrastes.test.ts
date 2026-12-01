@@ -190,3 +190,38 @@ describe('les contrastes écrits en commentaire dans tokens.css', () => {
     }
   })
 })
+
+describe('les paires que la revue de design a trouvées non couvertes', () => {
+  it('le cerne du bouton « Ma position » se détache de son fond', () => {
+    // `ChampAdresse.vue` dessine `border: 2px solid var(--fond)` sur un bouton
+    // `background: var(--terracotta)`. C'est une partie graphique nécessaire pour
+    // identifier le contrôle : WCAG 1.4.11 demande 3:1. Rien ne le vérifiait — le
+    // test ne regardait que `--encre` sur `--terracotta`.
+    expect(contraste(CLAIR.fond!, CLAIR['terracotta']!), 'clair').toBeGreaterThanOrEqual(3)
+    expect(contraste(SOMBRE.fond!, SOMBRE['terracotta']!), 'sombre').toBeGreaterThanOrEqual(3)
+  })
+
+  it('aucun contrôle n’est dessiné avec `--ligne`', () => {
+    // `--ligne` est décoratif par construction : le test ci-dessus garantit qu'il
+    // reste **sous** 3:1. La poignée de la feuille de la carte l'utilisait pourtant
+    // comme seule marque visible du bouton qui ouvre la liste — 1,33:1.
+    //
+    // On relit les feuilles de style à la recherche de `var(--ligne)` dans un
+    // `background` : c'est grossier, mais c'est exactement le défaut trouvé, et un
+    // test qui ne l'aurait pas attrapé n'aurait servi à rien.
+    const fichiers = [
+      'app/pages/carte.vue',
+      'app/pages/index.vue',
+      'app/composants/ChoixCarburant.vue',
+      'app/composants/PrixTotem.vue',
+    ]
+    const fautifs: string[] = []
+    for (const fichier of fichiers) {
+      const source = readFileSync(join(import.meta.dirname, '../..', fichier), 'utf8')
+      for (const [, declaration] of source.matchAll(/(background[^;:]*:\s*var\(--ligne\))/g)) {
+        fautifs.push(`${fichier} : ${declaration.trim()}`)
+      }
+    }
+    expect(fautifs, fautifs.join('\n')).toEqual([])
+  })
+})

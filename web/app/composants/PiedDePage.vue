@@ -10,9 +10,11 @@
  * Pas de pied de page à quatre colonnes : une ligne de liens et l'attribution, qui
  * est une obligation de licence et non une politesse.
  */
+const route = useRoute()
+
 const LIENS = [
   { chemin: '/comprendre-le-prix', libelle: 'Comprendre le prix' },
-  { chemin: '/a-propos', libelle: 'Méthodologie et sources' },
+  { chemin: '/a-propos', libelle: 'Méthodologie' },
 ] as const
 </script>
 
@@ -20,8 +22,13 @@ const LIENS = [
   <footer class="pied">
     <nav aria-label="Pages d'information">
       <ul class="pied__liens">
+        <!-- La page courante n'est pas un lien : on la montre sans pouvoir cliquer
+             dessus, plutôt que de proposer d'aller là où on est déjà. -->
         <li v-for="lien in LIENS" :key="lien.chemin">
-          <NuxtLink :to="lien.chemin">{{ lien.libelle }}</NuxtLink>
+          <span v-if="lien.chemin === route.path" aria-current="page" class="pied__ici">{{
+            lien.libelle
+          }}</span>
+          <NuxtLink v-else :to="lien.chemin">{{ lien.libelle }}</NuxtLink>
         </li>
         <li>
           <a href="https://github.com/bapotuse/carburant" rel="noopener">Le code</a>
@@ -58,6 +65,13 @@ const LIENS = [
   align-items: center;
   min-block-size: var(--cible-min);
   color: var(--terracotta-texte);
+}
+
+.pied__ici {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--cible-min);
+  color: var(--encre-2);
 }
 
 .pied__attribution {

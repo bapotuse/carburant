@@ -41,8 +41,11 @@ async function ouvrirAvecPosition(page: import('@playwright/test').Page) {
   await page.context().grantPermissions(['geolocation'])
   await page.context().setGeolocation({ latitude: 43.2726, longitude: 5.3846 })
   await page.goto('/carte')
+  // 25 s et non 15 : en suite complete, deux navigateurs, le rendu serveur, l'API et
+  // la base se partagent la meme machine. La meme requete, mesuree isolement :
+  // 8 ms. Ce n'est pas une propriete du code, c'est la charge de l'environnement.
   await page.locator('.recherche__position').click()
-  await expect(page.locator('.station').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.station').first()).toBeVisible({ timeout: 25_000 })
 }
 
 test('la liste répond même si la carte ne se charge pas', async ({ page }) => {
@@ -137,4 +140,48 @@ test('la carte en thème sombre', async ({ page }, infos) => {
     path: join(await dossier(), `carte-sombre-${infos.project.name}.png`),
     fullPage: false,
   })
+})
+
+test('la feuille se tire au doigt, et le glissement ne se double pas d’un clic', async ({
+  page,
+}) => {
+  // `docs/specs/web.md` demande une feuille **glissable** *et* une alternative sans
+  // geste. Seule l'alternative existait : la barre grise invitait à tirer et il ne
+  // se passait rien.
+  await ouvrirAvecPosition(page)
+  const poignee = page.getByRole('button', { name: /la liste/ })
+  if ((page.viewportSize()?.width ?? 0) >= 960) {
+    // Au-delà de 60rem la feuille est un panneau fixe : il n'y a rien à tirer.
+    await expect(poignee).toBeHidden()
+    return
+  }
+
+  await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+  const boite = (await poignee.boundingBox())!
+  const x = boite.x + boite.width / 2
+  const y = boite.y + boite.height / 2
+
+  // Vers le bas : on replie. Le `click` que le navigateur émet au relâchement ne
+  // doit pas rouvrir aussitôt — c'est exactement le défaut qu'un garde-fou évite.
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 120, { steps: 10 })
+  await page.mouse.up()
+  await expect(poignee).toHaveAttribute('aria-expanded', 'false')
+
+  // Vers le haut : on déplie.
+  const repliee = (await poignee.boundingBox())!
+  await page.mouse.move(repliee.x + repliee.width / 2, repliee.y + repliee.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(repliee.x + repliee.width / 2, repliee.y - 120, { steps: 10 })
+  await page.mouse.up()
+  await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+
+  // Un geste trop court reste un clic : il bascule, il ne glisse pas.
+  const ouverte = (await poignee.boundingBox())!
+  await page.mouse.move(ouverte.x + ouverte.width / 2, ouverte.y + ouverte.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(ouverte.x + ouverte.width / 2, ouverte.y + 10, { steps: 3 })
+  await page.mouse.up()
+  await expect(poignee).toHaveAttribute('aria-expanded', 'false')
 })

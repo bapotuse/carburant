@@ -268,7 +268,12 @@ onMounted(() => {
       <!-- Inutile quand la courbe se resume deja a une phrase : « un seul prix
            connu » puis « un point par changement » se repetent. -->
       <p v-if="serieCourbe.length > 1" class="fiche__source">
-        Un point par changement de prix publié, sur les douze derniers mois.
+        <!-- « sur les douze derniers mois » pendant que l'axe commence au 9 juillet :
+             les deux sont vrais, leur juxtaposition ne l'est pas. On nomme la date
+             que la courbe montre vraiment. -->
+        Un point par changement de prix publié, depuis le
+        {{ dateCourte(new Date(serieCourbe[0]!.maj)) }}&nbsp;; rien de plus récent que douze mois
+        n'est affiché.
       </p>
     </section>
 
@@ -488,7 +493,9 @@ onMounted(() => {
 .fiche__tags li {
   padding: var(--e-1) var(--e-3);
   border: 1px solid var(--ligne);
-  border-radius: var(--rayon-pastille);
+  /* Pas `--rayon-pastille` : ce rayon-la est celui des filtres de carburant, qui
+     se cliquent. Un service est une mention, pas un controle. */
+  border-radius: var(--rayon-champ);
   font-size: var(--t-xs);
   color: var(--encre-2);
 }

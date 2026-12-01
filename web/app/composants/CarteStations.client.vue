@@ -351,9 +351,12 @@ onBeforeUnmount(() => {
 .carte__toile {
   block-size: 100%;
   inline-size: 100%;
-  /* `pan-y` : le doigt qui glisse verticalement fait défiler la page et non la
-     carte. Sans cela, une carte en pleine largeur piège le défilement sur mobile. */
-  touch-action: pan-y;
+  /* `none` et non `pan-y`. `pan-y` rendait le glissement vertical au navigateur
+     « pour laisser défiler la page » -- or `/carte` ne défile pas : elle occupe
+     exactement la hauteur visible. Le navigateur n'avait donc rien à faire du geste,
+     et MapLibre ne le recevait pas : on ne pouvait pas remonter la carte vers le
+     nord au doigt. Invisible sur une capture, à vérifier sur un vrai téléphone. */
+  touch-action: none;
 }
 
 /* ------------------------------------------------- les commandes de MapLibre
@@ -400,8 +403,7 @@ onBeforeUnmount(() => {
    3:1 (WCAG 1.4.11). On les inverse. La classe vient de l'état JavaScript et non
    d'une requête de média, pour que les icônes suivent aussi un thème forcé par la
    page, comme le fait la carte elle-même. */
-.carte--sombre :deep(.maplibregl-ctrl-icon),
-.carte--sombre :deep(.maplibregl-ctrl-attrib-button) {
+.carte--sombre :deep(.maplibregl-ctrl-icon) {
   filter: invert(1);
 }
 
@@ -414,6 +416,15 @@ onBeforeUnmount(() => {
   background-position: center;
   min-block-size: var(--cible-min);
   min-inline-size: var(--cible-min);
+  /* L'icône livrée est un disque **noir pur**, et l'inverser en thème sombre
+     donnait un disque **blanc pur** — les deux interdits par la palette. On la
+     redessine à l'encre du site. Le « i » est dans le chemin, pas dans une police. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%236b6158'/%3E%3Cpath d='M9 8.5h2v6H9zM9 5h2v2H9z' fill='%23f6f1e8'/%3E%3C/svg%3E");
+  background-size: 20px 20px;
+}
+
+.carte--sombre :deep(.maplibregl-ctrl-attrib-button) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23aca69e'/%3E%3Cpath d='M9 8.5h2v6H9zM9 5h2v2H9z' fill='%231c1714'/%3E%3C/svg%3E");
 }
 
 /* Le logo MapLibre est un second bouton rond a cote de l'attribution : deux pastilles

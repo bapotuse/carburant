@@ -96,19 +96,17 @@ useHead({
       <!-- État initial : on dit ce que fait le site, sans promesse creuse. -->
       <section v-if="!lieu && !charge" class="accueil">
         <h1>Où faire le plein&nbsp;?</h1>
+        <!-- **Une seule ligne de contexte.** Il y en avait trois : deux paragraphes
+             de 22 px plus une note, soit 480 px sur les 667 d'un iPhone SE avant la
+             moindre action. « Indiquez une adresse, ou utilisez votre position »
+             redisait le texte du champ, et la règle de péremption est un détail de
+             méthode : elle a sa place dans la méthodologie, pas devant le geste. -->
         <p class="accueil__intro">
-          Les prix de
           <strong v-if="etat">{{ entier(etat.stations_actives) }}</strong>
-          <strong v-else>toutes les</strong>
-          stations-service de France, collectés toutes les 15&nbsp;minutes depuis le flux ouvert de
-          la DGCCRF.
+          <strong v-else>Toutes les</strong>
+          stations-service de France, relevées toutes les 15&nbsp;minutes.
         </p>
-        <p class="accueil__intro">Indiquez une adresse, ou utilisez votre position.</p>
         <hr class="marquage" />
-        <p class="accueil__note">
-          Chaque prix est affiché avec sa date de mise à jour. Un prix de plus d'un mois n'apparaît
-          pas dans les résultats.
-        </p>
 
         <ChiffresDuJour />
 
@@ -306,6 +304,34 @@ useHead({
   gap: var(--e-3);
   padding-block: var(--e-3);
   background: var(--fond);
-  border-block-start: 1px solid var(--ligne);
+  /* `--bordure` (3,47:1) et non `--ligne` (1,33:1) : du texte passe **sous** cette
+     barre pendant le defilement, et un filet invisible le fait paraitre tranche au
+     milieu des lettres. Vu sur `accueil-chiffres-clair-iphone-se`. */
+  border-block-start: 1px solid var(--bordure);
+}
+
+/* ------------------------------------------------- au-delà du téléphone
+ *
+ * À la souris, la zone du pouce n'a pas de sens : les commandes remontent sous
+ * l'intro, là où on lit, au lieu de rester collées en bas d'un écran de 900 px de
+ * haut avec 600 px de vide au milieu. Le même défaut avait été corrigé sur la
+ * carte au-delà de 60rem ; l'accueil ne l'avait pas eu.
+ */
+@media (min-width: 60rem) {
+  .page {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .commandes {
+    position: static;
+    order: -1;
+    padding-block: var(--e-4) var(--e-6);
+    border-block-start: 0;
+    border-block-end: 1px solid var(--ligne);
+  }
+
+  .resultats {
+    padding-block-start: var(--e-6);
+  }
 }
 </style>

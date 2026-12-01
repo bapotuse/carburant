@@ -23,6 +23,7 @@ import {
 import {
   type CodeCarburant,
   co2Kg,
+  dateLongue,
   estCodeCarburant,
   libelleCarburant,
   nombre,
@@ -33,6 +34,35 @@ const VOLUMES = [30, 40, 50, 60] as const
 
 const carburant = ref<CodeCarburant>('gazole')
 const litres = ref(50)
+
+/** `déc-20` est l'écriture de l'ADEME. On la développe plutôt que de la recopier. */
+const MOIS_ADEME: Record<string, string> = {
+  janv: 'janvier',
+  fév: 'février',
+  mars: 'mars',
+  avr: 'avril',
+  mai: 'mai',
+  juin: 'juin',
+  juil: 'juillet',
+  août: 'août',
+  sept: 'septembre',
+  oct: 'octobre',
+  nov: 'novembre',
+  déc: 'décembre',
+}
+
+function moisLisible(brut: string): string {
+  const trouve = /^([a-zéû]+)-(\d{2})$/i.exec(brut.trim())
+  if (!trouve) return brut
+  const mois = MOIS_ADEME[trouve[1]!.toLowerCase()]
+  return mois ? `${mois} 20${trouve[2]}` : brut
+}
+
+/** L'horodatage de version du jeu ADEME, en date française. */
+function versionLisible(brut: string): string {
+  const instant = new Date(brut)
+  return Number.isNaN(instant.getTime()) ? brut : dateLongue(instant)
+}
 
 /** Bornes de l'API : au-delà, elle refuse, et la page ne doit pas l'y envoyer. */
 function borner(valeur: number): number {
@@ -166,11 +196,14 @@ useHead({
           </div>
           <div v-if="plein.facteur.periode_validite">
             <dt>Validité</dt>
-            <dd>{{ plein.facteur.periode_validite }}</dd>
+            <dd>{{ moisLisible(plein.facteur.periode_validite) }}</dd>
           </div>
           <div>
             <dt>Version du jeu</dt>
-            <dd>{{ plein.facteur.version_base }}</dd>
+            <!-- « 2026-06-30T10:17:08.470Z » tel quel sur une page dont tout
+                 l'argument est la rigueur : c'est de la donnée recopiée, pas de
+                 l'information. -->
+            <dd>{{ versionLisible(plein.facteur.version_base) }}</dd>
           </div>
         </dl>
         <p>

@@ -72,3 +72,27 @@ test('la page d’erreur ne divulgue pas le message interne', async ({ page }) =
   // SQL. Rien de tout cela ne doit atteindre une page publique.
   expect(texte).not.toMatch(/\/app\/|node_modules|SELECT |psycopg|Traceback/)
 })
+
+test.describe('en thème sombre', () => {
+  test.use({ colorScheme: 'dark' })
+
+  test('la méthodologie et la page d’erreur', async ({ page }, infos) => {
+    // `CLAUDE.md` demande les deux thèmes pour chaque page. Ces trois-là n'avaient
+    // que le thème clair, relevé par la revue de design du 01/12.
+    await page.goto('/a-propos')
+    await expect(page.getByRole('heading', { name: 'Méthodologie' })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      path: join(await dossier(), `a-propos-sombre-${infos.project.name}.png`),
+      fullPage: false,
+    })
+
+    await page.goto('/cette-page-nexiste-pas')
+    await expect(page.locator('.erreur__code')).toHaveText('404')
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      path: join(await dossier(), `erreur-sombre-${infos.project.name}.png`),
+      fullPage: false,
+    })
+  })
+})

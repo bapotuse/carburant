@@ -111,15 +111,77 @@ export function jourSemaine(isodow: number): string {
   return JOURS[isodow - 1] ?? String(isodow)
 }
 
-/** Une date courte, en heure de Paris. @example '23 nov.' */
-export function dateCourte(instant: Date): string {
+/**
+ * Une date courte, en heure de Paris. @example '23 nov.', '1er janv. 2025'
+ *
+ * Deux règles que `Intl` ne donne pas : le **1er**, et l'année dès qu'elle n'est pas
+ * l'année courante. Sur un site qui couvre vingt ans, « le 1 janv. » est à la fois
+ * fautif et ambigu.
+ */
+export function dateCourte(instant: Date, aujourdhui = new Date()): string {
   const texte = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric',
     month: 'short',
     timeZone: 'Europe/Paris',
   }).format(instant)
+  const avecPremier = texte.replace(/^1(?=\D)/, '1er')
+  const annee = anneeParis(instant)
+  const suffixe = annee === anneeParis(aujourdhui) ? '' : ` ${annee}`
   // `Intl` met une espace ordinaire entre le jour et le mois : on la rend insécable.
-  return normaliserEspaces(texte).replace(' ', INSECABLE_ETROITE)
+  return normaliserEspaces(avecPremier).replace(' ', INSECABLE_ETROITE) + suffixe
+}
+
+function anneeParis(instant: Date): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    year: 'numeric',
+    timeZone: 'Europe/Paris',
+  }).format(instant)
+}
+
+/**
+ * Un nom de lieu précédé de la bonne préposition. @example 'au Havre', 'aux Sables-d'Olonne'
+ *
+ * « à Les Sables-d'Olonne » est la même faute que « près de Avenue du prado »,
+ * corrigée au Jalon 1 puis réintroduite dans les chiffres du jour. Les articles
+ * viennent du nom de la commune, et le français les contracte.
+ */
+export function aVille(nom: string): string {
+  const propre = nom.trim()
+  if (/^les\s/i.test(propre)) return `aux ${propre.slice(4)}`
+  if (/^le\s/i.test(propre)) return `au ${propre.slice(3)}`
+  // « La Rochelle », « L'Isle-Adam » : la préposition reste « à », l'article suit.
+  return `à ${propre}`
+}
+
+/**
+ * Un grand nombre en ordre de grandeur. @example 'environ 4,8 millions'
+ *
+ * « environ 4 824 711 » s'annule lui-même : sept chiffres significatifs derrière un
+ * « environ ». Le compte vient d'une estimation du planificateur de PostgreSQL, il
+ * n'a pas cette précision.
+ */
+export function ordreDeGrandeur(valeur: number): string {
+  if (valeur >= 1e9) return `${nombre(valeur / 1e9, 1)} milliards`
+  if (valeur >= 1e6) return `${nombre(valeur / 1e6, 1)} millions`
+  if (valeur >= 1e4) return `${entier(Math.round(valeur / 1000) * 1000)}`
+  return entier(valeur)
+}
+
+/**
+ * Une date complète, en heure de Paris. @example '30 juin 2026'
+ *
+ * Pour les dates qu'on cite plutôt qu'on ne situe : une version de jeu de données,
+ * une entrée en vigueur. `dateCourte` abrège le mois et masque l'année courante,
+ * ce qui ne convient pas à une référence.
+ */
+export function dateLongue(instant: Date): string {
+  const texte = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Paris',
+  }).format(instant)
+  return normaliserEspaces(texte).replace(/^1(?=\D)/, '1er')
 }
 
 /** Date et heure, en heure de Paris. @example '23 nov. à 17 h 00' */

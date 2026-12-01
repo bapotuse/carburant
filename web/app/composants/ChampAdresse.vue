@@ -135,7 +135,8 @@ function maPosition(): void {
       emit('choisi', {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
-        libelle: 'Votre position',
+        // Le bouton s'appelle « Ma position » : le resultat doit porter le meme nom.
+        libelle: 'Ma position',
       })
     },
     (erreur) => {

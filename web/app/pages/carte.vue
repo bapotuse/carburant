@@ -75,6 +75,62 @@ function surLieuChoisi(nouveau: Lieu): void {
 
 watch(carburant, () => void chercher())
 
+/**
+ * Le glissement de la feuille, au doigt.
+ *
+ * `docs/specs/web.md` demande une feuille **glissable** *et* une alternative sans
+ * geste. Seule l'alternative existait : un bouton, correct au clavier et au lecteur
+ * d'écran, mais sur un téléphone la barre grise invite à tirer et il ne se passait
+ * rien.
+ *
+ * Le geste est délibérément grossier — pas de suivi au pixel près du contenu, pas
+ * d'inertie : on déplace la feuille pendant le glissement, et au relâchement on
+ * bascule si on a dépassé le seuil. Une animation plus riche coûterait du code et
+ * du calcul sur l'appareil le plus modeste, pour un geste qui a deux issues.
+ */
+const SEUIL_GLISSEMENT = 48
+
+const deplacement = ref(0)
+let depart: number | null = null
+let aGlisse = false
+
+function surPointeurBas(evenement: PointerEvent): void {
+  if (evenement.pointerType === 'mouse' && evenement.button !== 0) return
+  depart = evenement.clientY
+  aGlisse = false
+  ;(evenement.currentTarget as HTMLElement).setPointerCapture(evenement.pointerId)
+}
+
+function surPointeurDeplace(evenement: PointerEvent): void {
+  if (depart === null) return
+  const delta = evenement.clientY - depart
+  // On ne tire que dans la direction qui a un sens : vers le bas si la feuille est
+  // ouverte, vers le haut si elle est fermée.
+  deplacement.value = depliee.value ? Math.max(0, delta) : Math.min(0, delta)
+  if (Math.abs(delta) >= SEUIL_GLISSEMENT) aGlisse = true
+}
+
+function surPointeurHaut(): void {
+  const delta = deplacement.value
+  depart = null
+  deplacement.value = 0
+  if (Math.abs(delta) >= SEUIL_GLISSEMENT) depliee.value = delta < 0
+}
+
+/**
+ * Le clic ne doit pas annuler le glissement qui vient de l'accompagner.
+ *
+ * Un pointeur qui glisse émet aussi un `click` au relâchement : sans ce garde-fou,
+ * tirer la feuille vers le bas la repliait (glissement) puis la dépliait (clic).
+ */
+function surClicPoignee(): void {
+  if (aGlisse) {
+    aGlisse = false
+    return
+  }
+  depliee.value = !depliee.value
+}
+
 /** Échap replie la feuille : la carte reprend tout l'écran. */
 function surTouche(evenement: KeyboardEvent): void {
   if (evenement.key === 'Escape' && depliee.value) depliee.value = false
@@ -94,7 +150,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
       />
     </div>
 
-    <section class="feuille" aria-labelledby="titre-feuille">
+    <section
+      class="feuille"
+      aria-labelledby="titre-feuille"
+      :style="deplacement ? { transform: `translateY(${deplacement}px)` } : undefined"
+    >
       <!-- La poignée est un bouton : elle se touche, se tabule et annonce son état.
            Un geste de glissement seul exclut le clavier et les lecteurs d'écran. -->
       <button
@@ -102,7 +162,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
         class="feuille__poignee"
         :aria-expanded="depliee"
         aria-controls="contenu-feuille"
-        @click="depliee = !depliee"
+        @click="surClicPoignee"
+        @pointerdown="surPointeurBas"
+        @pointermove="surPointeurDeplace"
+        @pointerup="surPointeurHaut"
+        @pointercancel="surPointeurHaut"
       >
         <span aria-hidden="true" class="feuille__barre" />
         <span class="lecteur-seul">{{ depliee ? 'Replier la liste' : 'Déplier la liste' }}</span>
@@ -118,14 +182,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
         </p>
         <p v-else-if="charge" class="feuille__aide" aria-live="polite">Recherche des stations…</p>
         <p v-else-if="erreur" class="feuille__aide" role="alert">{{ erreur }}</p>
+        <!-- Un etat vide doit proposer la suite. Celui-ci constatait, et laissait
+             l'utilisateur devant un rayon de 10 km qu'aucune commande ne change. -->
         <p v-else-if="stations.length === 0" class="feuille__aide">
           Aucune station de ce secteur ne vend ce carburant, ou son dernier prix date de plus d'un
-          mois.
+          mois. Essayez un autre carburant, ou déplacez-vous sur la carte.
         </p>
         <template v-else>
           <p class="feuille__compte">
             <PastilleCarburant :code="carburant" />
-            <span>{{ entier(stations.length) }} stations, de la moins chère à la plus chère</span>
+            <!-- Court : sur 375 px, « de la moins chère à la plus chère » passait a
+                 la ligne et mangeait une station de plus. -->
+            <span>{{ entier(stations.length) }} stations, par prix croissant</span>
           </p>
           <ul class="feuille__stations">
             <CarteStation
@@ -169,8 +237,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-block-size: 0;
-  /* Repliée, la feuille ne montre que sa poignée et ses commandes. */
-  max-block-size: calc(60dvh - var(--barre-basse) / 2);
+  /* **85 dvh et non 60.** A 60 dvh sur un iPhone SE il restait 120 px de liste une
+     fois la poignee et les commandes posees : une seule station, dont le « Y aller »
+     etait deja rogne. Le classement par prix est la raison d'etre de la page ; on le
+     consultait par un judas. Repliee, la feuille ne montre que sa poignee et ses
+     commandes, et la carte reprend tout l'ecran. */
+  max-block-size: calc(85dvh - var(--barre-basse));
   background: var(--fond);
   border-radius: var(--rayon-feuille);
   box-shadow: var(--ombre-feuille);
@@ -185,6 +257,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
 }
 
 .feuille__poignee {
+  /* Le doigt qui tire la poignée ne doit pas faire défiler la page derrière. */
+  touch-action: none;
   display: grid;
   place-items: center;
   inline-size: 100%;
@@ -198,7 +272,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', surTouche))
   inline-size: 2.5rem;
   block-size: 4px;
   border-radius: 999px;
-  background: var(--ligne);
+  /* `--bordure` et non `--ligne` : `--ligne` est documente « decoratif uniquement,
+     jamais une bordure de controle », et le test de contraste verifie activement
+     qu'il reste **sous** 3:1. C'etait pourtant la seule marque visible du bouton qui
+     ouvre et ferme la liste -- 1,33:1 pour un controle, la ou WCAG 1.4.11 en demande
+     3. */
+  background: var(--bordure);
 }
 
 .feuille__contenu {

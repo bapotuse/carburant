@@ -27,12 +27,25 @@ for (const paire of PAIRES) {
       await page.waitForTimeout(500)
 
       const appareil = infos.project.name
+      await sansNavigationFixe(page)
       await page.screenshot({
         path: join(await dossier(), `planche-${paire}-${theme}-${appareil}.png`),
         fullPage: true,
       })
     })
   }
+}
+
+/**
+ * Masque la navigation fixe avant une capture pleine page.
+ *
+ * Une barre `position: fixed` se pose **au milieu** d'une capture pleine page, par-
+ * dessus le contenu : sur `fiche-iphone-se` elle masquait la date d'un prix. On la
+ * retire pour ces captures-là ; les captures d'écran, elles, la gardent puisque
+ * c'est ce qu'un visiteur voit.
+ */
+async function sansNavigationFixe(page: import('@playwright/test').Page) {
+  await page.addStyleTag({ content: '.barre, .commandes { display: none !important }' })
 }
 
 test('accueil', async ({ page }, infos) => {

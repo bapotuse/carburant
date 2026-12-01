@@ -15,6 +15,7 @@
  * titre, et la carte relaie le clic.
  */
 import type { Station } from '../composables/api'
+import { destinations } from '../composables/itineraire'
 import { adresseLisible, distanceKm } from '../composables/formats'
 
 const { station, rang } = defineProps<{
@@ -39,10 +40,17 @@ const lieu = computed(() => {
   return morceaux.filter(Boolean).join(', ')
 })
 
-/** Liens d'itinéraire. L'ordre s'adapte à la plateforme au Jalon 5. */
-const itineraire = computed(
-  () =>
-    `https://www.google.com/maps/dir/?api=1&destination=${station.latitude},${station.longitude}`,
+/**
+ * Le lien « Y aller » de la liste : la première destination de la plateforme.
+ *
+ * Il pointait en dur sur Google Maps, avec un commentaire qui promettait
+ * l'adaptation « au Jalon 5 ». Sur l'appareil de test, un iPhone, l'action
+ * principale d'une recherche ouvrait donc l'application concurrente de celle qui
+ * est préinstallée. La fiche station, elle, proposait bien les trois.
+ */
+const entetes = useRequestHeaders(['user-agent'])
+const premiere = computed(
+  () => destinations(station.latitude, station.longitude, entetes['user-agent'])[0]!,
 )
 </script>
 
@@ -66,7 +74,7 @@ const itineraire = computed(
 
     <div class="station__prix">
       <PrixTotem v-if="prix?.prix_eur_l" :prix-eur-l="prix.prix_eur_l" />
-      <a class="station__aller" :href="itineraire" target="_blank" rel="noopener"> Y aller </a>
+      <a class="station__aller" :href="premiere.url" target="_blank" rel="noopener"> Y aller </a>
     </div>
   </li>
 </template>

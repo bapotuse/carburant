@@ -13,7 +13,7 @@
  * attribution obligatoire ne peut pas disparaître d'un remaniement du front.
  */
 import { type Meta, meta as lireMeta } from '../composables/api'
-import { dateEtHeure, entier } from '../composables/formats'
+import { dateEtHeure, entier, ordreDeGrandeur } from '../composables/formats'
 
 const { data: etat } = await useAsyncData<Meta | null>('meta-a-propos', async () => {
   try {
@@ -36,7 +36,7 @@ const collecte = computed(() => {
 const DEPOT = 'https://github.com/bapotuse/carburant'
 
 useHead({
-  title: 'Méthodologie et sources — Carburant',
+  title: 'Méthodologie — Carburant',
   meta: [
     {
       name: 'description',
@@ -76,7 +76,10 @@ useHead({
           <!-- « environ » n'est pas une coquetterie : le compte vient de l'estimation
                du planificateur de PostgreSQL. Compter vraiment 64 millions de lignes
                à chaque appel a déjà mis le site hors ligne une fois. -->
-          <dd class="propos__approx">environ {{ entier(etat.prix_connus_environ) }}</dd>
+          <!-- « environ 4 824 711 » s'annule lui-même : sept chiffres significatifs
+               derrière un « environ », pour un compte qui vient d'une estimation du
+               planificateur de PostgreSQL. -->
+          <dd class="propos__approx">environ {{ ordreDeGrandeur(etat.prix_connus_environ) }}</dd>
         </div>
         <div>
           <dt>Rythme</dt>

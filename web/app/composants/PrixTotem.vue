@@ -85,10 +85,11 @@ const pourLecteurDEcran = computed(
 
 .prix__millieme {
   font-size: 0.58em;
+  /* **Aligne sur la meme ligne de base**, et non remonte. Sur un totem de station le
+     dernier chiffre est plus petit, pas en exposant : remonte de 0,33 em, « 1,91⁹ »
+     se lit comme une puissance. Releve par la revue de design du 01/12 sur
+     `fiche-iphone-se` et `carte-iphone-se`. */
   vertical-align: baseline;
-  /* Le millieme remonte, comme sur un afficheur de pompe. */
-  position: relative;
-  inset-block-end: 0.33em;
   margin-inline-start: 0.02em;
 }
 

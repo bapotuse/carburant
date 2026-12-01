@@ -49,6 +49,12 @@ const CARBURANTS = [
      six pastilles — 550 px. Cette règle UA l'emporte sur le fait qu'`overflow-x`
      fasse de la boîte un conteneur de défilement. */
   min-inline-size: 0;
+  /* La rangee defile : sans indice, E85 et GPLc sont coupes net au bord et rien ne
+     dit qu'ils existent. Le masque estompe la fin de piste tant qu'il reste quelque
+     chose a droite -- c'est le seul moyen, en CSS seul, de le montrer sans ajouter
+     un bouton. `mask` est supporte partout depuis 2023 ; sans lui, la rangee reste
+     simplement coupee, comme avant. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
   /* Le doigt fait défiler les carburants sans que la page bouge. */
   scrollbar-width: none;
   overscroll-behavior-x: contain;

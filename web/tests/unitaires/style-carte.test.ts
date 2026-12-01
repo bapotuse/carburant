@@ -149,3 +149,31 @@ describe('les styles de carte', () => {
     expect(STYLES.clair.layers).toHaveLength(STYLES.sombre.layers.length)
   })
 })
+
+describe('les etiquettes du fond de carte', () => {
+  /** Toutes les expressions `text-field` des couches de libelle. */
+  function champsTexte(style: Style): unknown[] {
+    return (style.layers as { layout?: { 'text-field'?: unknown } }[])
+      .map((couche) => couche.layout?.['text-field'])
+      .filter((champ): champ is unknown => champ !== undefined)
+  }
+
+  it.each(['clair', 'sombre'] as const)('%s : aucune étiquette en anglais', (theme) => {
+    // Le style amont affiche `coalesce(name_en, name)` : sur une carte de Marseille
+    // cela donnait « 2ND ARRONDISSEMENT », « 6TH ARRONDISSEMENT ». Sur un site dont
+    // tout le soin éditorial est français, c'est le détail qui le fait passer pour
+    // un gabarit.
+    const texte = JSON.stringify(champsTexte(STYLES[theme]))
+    expect(texte).not.toContain('name_en')
+    expect(texte).toContain('name:fr')
+  })
+
+  it('les deux thèmes francisent le même nombre de couches', () => {
+    // Les deux styles sortent du même script : un écart signifierait qu'une passe
+    // a échoué sans le dire.
+    const compte = (theme: 'clair' | 'sombre') =>
+      JSON.stringify(champsTexte(STYLES[theme])).split('name:fr').length - 1
+    expect(compte('clair')).toBe(compte('sombre'))
+    expect(compte('clair')).toBeGreaterThan(5)
+  })
+})

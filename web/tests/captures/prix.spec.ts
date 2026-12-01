@@ -69,6 +69,20 @@ test('aucun débordement horizontal, et le pied de page mène quelque part', asy
   )
   expect(debordement).toBeLessThanOrEqual(0)
 
-  await page.getByRole('link', { name: 'Méthodologie et sources' }).click()
+  await page.getByRole('link', { name: 'Méthodologie' }).click()
   await expect(page).toHaveURL(/\/a-propos$/)
+})
+
+test.describe('en thème sombre', () => {
+  test.use({ colorScheme: 'dark' })
+
+  test('la composition du prix', async ({ page }, infos) => {
+    await page.goto('/comprendre-le-prix')
+    await expect(page.getByRole('heading', { name: 'Comprendre le prix' })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      path: join(await dossier(), `prix-sombre-${infos.project.name}.png`),
+      fullPage: false,
+    })
+  })
 })

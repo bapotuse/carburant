@@ -38,8 +38,11 @@ async function premiereFiche(page: import('@playwright/test').Page) {
   await page.context().setGeolocation({ latitude: 43.2726, longitude: 5.3846 })
   await page.locator('.recherche__position').click()
 
+  // 25 s et non 15 : en suite complete, deux navigateurs, le rendu serveur, l'API et
+  // la base se partagent la meme machine. La meme requete, mesuree isolement :
+  // 8 ms. Ce n'est pas une propriete du code, c'est la charge de l'environnement.
   const premiere = page.locator('.station').first()
-  await expect(premiere).toBeVisible({ timeout: 15_000 })
+  await expect(premiere).toBeVisible({ timeout: 25_000 })
   const lien = premiere.locator('.station__lien')
   const titre = await lien.innerText()
   await lien.click()
@@ -47,8 +50,20 @@ async function premiereFiche(page: import('@playwright/test').Page) {
   // L'URL change **avant** que la page ne soit rendue : une navigation cote client
   // bascule l'adresse tout de suite. Sans cette attente, les assertions suivantes
   // cherchent la fiche dans l'accueil et n'y trouvent rien.
-  await expect(page.locator('.fiche')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.fiche')).toBeVisible({ timeout: 25_000 })
   return titre.trim()
+}
+
+/**
+ * Masque la navigation fixe avant une capture pleine page.
+ *
+ * Une barre `position: fixed` se pose **au milieu** d'une capture pleine page, par-
+ * dessus le contenu : sur `fiche-iphone-se` elle masquait la date d'un prix. On la
+ * retire pour ces captures-là ; les captures d'écran, elles, la gardent puisque
+ * c'est ce qu'un visiteur voit.
+ */
+async function sansNavigationFixe(page: import('@playwright/test').Page) {
+  await page.addStyleTag({ content: '.barre, .commandes { display: none !important }' })
 }
 
 test('depuis la liste, on arrive sur la fiche de la station', async ({ page }, infos) => {
@@ -91,6 +106,8 @@ test('depuis la liste, on arrive sur la fiche de la station', async ({ page }, i
   // Les trois applications d'itinéraire, pas une seule.
   const liens = page.locator('.itineraire__lien')
   await expect(liens).toHaveCount(3)
+
+  await sansNavigationFixe(page)
 
   await page.screenshot({
     path: join(await dossier(), `fiche-${infos.project.name}.png`),
@@ -135,6 +152,7 @@ test('la fiche en thème sombre', async ({ page }, infos) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await premiereFiche(page)
   await page.evaluate(() => document.fonts.ready)
+  await sansNavigationFixe(page)
   await page.screenshot({
     path: join(await dossier(), `fiche-sombre-${infos.project.name}.png`),
     fullPage: true,
