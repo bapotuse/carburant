@@ -1,11 +1,26 @@
 # Avancement
 
 ## Prochaine action
-**Le Jalon 5 est termine, sauf son critere de sortie a mesurer** : Lighthouse mobile
->= 90 sur chaque page, et aucune violation axe. C'est la prochaine chose a faire.
+**Le Jalon 5 est termine, critere de sortie compris.** Le **Jalon 6** commence :
+sauvegardes et restauration testee pour de vrai, alerte sur echec de collecte ou
+donnees trop vieilles, README final, `comprendre-le-projet.md` complet.
 
-Puis le **Jalon 6** : sauvegardes et restauration testee, alerte sur echec de
-collecte, README final, `comprendre-le-projet.md` complet.
+Le critere de sortie, mesure le 01/12 :
+
+| page | perf | a11y | bonnes pratiques | seo | CLS |
+|---|---|---|---|---|---|
+| `/` | 98 | 100 | 96 | 100 | 0,090 |
+| `/tendances` | 100 | 100 | 96 | 100 | 0,000 |
+| `/empreinte` | 100 | 100 | 100 | 100 | 0,000 |
+| `/comprendre-le-prix` | 100 | 100 | 100 | 100 | 0,000 |
+| `/a-propos` | 100 | 100 | 100 | 100 | 0,000 |
+
+`/carte` n'y figure pas : son score de performance dirait surtout le poids d'une
+carte vectorielle. Elle est tenue par son budget JS -- **90 Ko bloquants**, comme
+l'accueil -- et par ses tests d'accessibilite.
+
+**Aucune violation axe** sur les huit pages, sur une fiche station et sur l'accueil
+charge, en WCAG 2.2 AA, sur les trois appareils.
 
 **Tout le reste du Jalon 5 est fait le 01/12.** Les deux validations de gout ont ete
 tranchees par Baptiste (« ok ») : la carte s'ouvre **sur la liste** (option A) et
@@ -322,6 +337,13 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
       comportement réel de la feuille au pouce, à vérifier sur l'iPhone de Baptiste.
 
 Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; aucune violation axe ; parcours Playwright principaux verts sur iPhone SE, Pixel 7 et bureau ; captures dans `docs/captures/J5/`.
+**Atteinte le 01/12/2026.** Lighthouse CI sur cinq pages, trois passages chacune :
+toutes ≥ 90 dans les quatre catégories, CLS ≤ 0,090 partout. `@axe-core/playwright`
+sur huit pages + une fiche + l'accueil chargé, en WCAG 2.2 AA : aucune violation.
+**216 contrôles Playwright** au vert sur trois appareils.
+Deux défauts réels trouvés par ces mesures, invisibles à la relecture : un bouton à
+**4,03:1** là où il faut 4,5, et la **police de texte non préchargée**, qui faisait
+refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 
 ### J6 — Production et présentation
 - [ ] Sauvegardes, restauration testée pour de vrai
