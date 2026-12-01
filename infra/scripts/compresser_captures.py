@@ -29,17 +29,18 @@ def compresser(repertoire: Path) -> int:
         return 0
 
     avant = sum(f.stat().st_size for f in pngs)
+    produits: list[Path] = []
     for png in pngs:
+        webp = png.with_suffix(".webp")
         with Image.open(png) as image:
-            image.save(
-                png.with_suffix(".webp"),
-                format="WEBP",
-                quality=QUALITE,
-                method=6,
-            )
+            image.save(webp, format="WEBP", quality=QUALITE, method=6)
         png.unlink()
+        produits.append(webp)
 
-    apres = sum(f.stat().st_size for f in repertoire.glob("*.webp"))
+    # Le total **des fichiers produits**, et non de tous les WebP du repertoire : sur
+    # une relance partielle -- une seule page recapturee -- la seconde mesure comparait
+    # quelques PNG a toute la serie deja compressee et annoncait un gain negatif.
+    apres = sum(f.stat().st_size for f in produits)
     print(
         f"{len(pngs)} captures : {avant / 1e6:.1f} Mo -> {apres / 1e6:.1f} Mo "
         f"({100 * (1 - apres / avant):.0f} % de moins)"

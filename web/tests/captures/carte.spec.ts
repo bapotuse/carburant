@@ -110,6 +110,17 @@ test('la carte se charge et la feuille se replie', async ({ page }, infos) => {
     // Et Échap la replie aussi.
     await page.keyboard.press('Escape')
     await expect(poignee).toHaveAttribute('aria-expanded', 'false')
+
+    // La feuille repliée est le second état de la page, et le seul où la carte
+    // occupe l'écran : une maquette qui ne montre que l'état déplié laisse croire
+    // qu'on consulte la carte par un judas de 200 px. On retire le focus de la
+    // poignée, dont l'anneau est correct dans l'usage mais parasite sur une capture.
+    await page.locator('body').click({ position: { x: 5, y: 5 } })
+    await page.screenshot({
+      path: join(await dossier(), `carte-repliee-${infos.project.name}.png`),
+      fullPage: false,
+    })
+
     await poignee.click()
   }
 
