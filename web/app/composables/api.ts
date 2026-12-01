@@ -19,6 +19,11 @@ export type Station = StationsProches['stations'][number]
 export type PrixCarburant = Station['prix'][number]
 export type Fraicheur = NonNullable<PrixCarburant['fraicheur']>
 
+export type Meilleure =
+  Chemins['/v1/stations/meilleure']['get']['responses']['200']['content']['application/json']
+export type StationEvaluee = NonNullable<Meilleure['stations']>[number]
+export type Hypotheses = Meilleure['hypotheses']
+
 export type Geocodage =
   Chemins['/v1/geocode']['get']['responses']['200']['content']['application/json']
 export type Candidat = Geocodage['candidats'][number]
@@ -155,6 +160,29 @@ export function stationsProches(options: {
   }
   if (options.carburant) parametres.carburant = options.carburant
   return appeler<StationsProches>('/v1/stations/proches', parametres)
+}
+
+/**
+ * Le classement par **coût réel**, détour compris, pour une autonomie donnée.
+ *
+ * Ce n'est pas `stationsProches` avec un filtre : la station la moins chère n'est
+ * pas toujours la moins chère une fois le carburant du détour payé, et l'API range
+ * les candidates sur cette somme-là. La réponse porte ses hypothèses, qu'on affiche.
+ */
+export function meilleure(options: {
+  lat: number
+  lon: number
+  carburant: string
+  autonomieKm: number
+  limite?: number
+}): Promise<Meilleure> {
+  return appeler<Meilleure>('/v1/stations/meilleure', {
+    lat: String(options.lat),
+    lon: String(options.lon),
+    carburant: options.carburant,
+    autonomie_km: String(options.autonomieKm),
+    limite: String(options.limite ?? 10),
+  })
 }
 
 /** Géocode un texte libre. Lire `ambigu` avant d'utiliser le premier candidat. */

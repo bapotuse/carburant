@@ -30,6 +30,10 @@ const identifiant = useId()
     <label class="jauge__intitule" :for="identifiant">Autonomie restante</label>
 
     <div class="jauge__cadran" aria-hidden="true">
+      <!-- Le cadran en volume, quand il y en a un, se pose **par-dessus** le SVG.
+           Le SVG reste donc là, dessous : si la scène ne rend jamais sa première
+           image, on voit le cadran plat, qui suit la même valeur. Jamais de trou. -->
+      <div v-if="$slots.cadran" class="jauge__volume"><slot name="cadran" /></div>
       <svg viewBox="0 0 120 72" class="jauge__svg">
         <path
           d="M 14 64 A 46 46 0 0 1 106 64"
@@ -94,6 +98,21 @@ const identifiant = useId()
 .jauge__svg {
   inline-size: 100%;
   block-size: auto;
+}
+
+/* Le volume couvre exactement le cadran plat. En `grid` plutot qu'en `absolute` :
+   la hauteur reste celle du SVG, donc rien ne bouge quand la scene arrive. */
+.jauge__volume {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.jauge__volume :deep(canvas) {
+  block-size: 100%;
+  inline-size: auto;
+  max-inline-size: 100%;
 }
 
 .jauge__repere {
