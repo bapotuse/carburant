@@ -346,10 +346,23 @@ Deux défauts réels trouvés par ces mesures, invisibles à la relecture : un b
 refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 
 ### J6 — Production et présentation
-- [ ] Sauvegardes, restauration testée pour de vrai
-- [ ] Alerte en cas d'échec de collecte ou de données trop vieilles
-- [ ] README final (captures, GIF, architecture, choix et compromis)
-- [ ] comprendre-le-projet.md complet, avec les questions de recruteur
+- [ ] Sauvegardes, restauration testée pour de vrai — script écrit et **mesuré sur
+      le VPS** (dump 507 Mo en 182 s, 5,0 Go libres sur 30), rotation ramenée de 7+4
+      à **4+2** parce que celle de la spec ne tenait pas. Procédure écrite dans
+      [`docs/restauration.md`](restauration.md). *Reste : la première sauvegarde
+      réelle et la restauration à blanc.*
+- [x] **Alerte en cas d'échec de collecte ou de données trop vieilles** — 01/12/2026,
+      `surveillance.yml` interroge le site **depuis GitHub** toutes les demi-heures et
+      ouvre une issue. Pas healthchecks.io, qui demande un compte à Baptiste. Quatre
+      vérifications : l'accueil et son titre, `/v1/sante`, le compte de stations, et
+      l'expiration du certificat. Vert au premier essai.
+- [x] **README final** — 01/12/2026. Il annonçait encore « Jalon 0, aucune donnée
+      réelle » : corrigé, avec les chiffres mesurés, six captures réelles et les
+      compromis qui ont coûté une panne.
+- [x] **comprendre-le-projet.md complet** — 01/12/2026, **25 questions** de recruteur,
+      dont une sur une erreur que j'ai faite.
+- [ ] Copie des sauvegardes **hors du VPS** — demande une décision de Baptiste
+      (l'espace objet d'Oracle, 20 Go gratuits sur son compte).
 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
