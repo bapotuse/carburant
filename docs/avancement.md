@@ -1,23 +1,32 @@
 # Avancement
 
 ## Prochaine action
-**Les deux validations de gout sont tranchees** (01/12) : la carte s'ouvre **sur la
-liste** (option A) et l'objet 3D est la **jauge E -> F** (R1). Les deux sont faits.
+**Le Jalon 5 est termine, sauf son critere de sortie a mesurer** : Lighthouse mobile
+>= 90 sur chaque page, et aucune violation axe. C'est la prochaine chose a faire.
 
-Ce qui reste du Jalon 5 :
+Puis le **Jalon 6** : sauvegardes et restauration testee, alerte sur echec de
+collecte, README final, `comprendre-le-projet.md` complet.
 
-1. **Les anecdotes editoriales** -- `data/anecdotes.yaml` est toujours vide. Chaque
-   fait doit porter sa source et le passage qui le justifie ; rien ne se publie sans.
-2. **Les details « univers carburant »**.
-3. **Relancer `etl fiscalite` sur le VPS** une fois le deploiement du 01/12 passe. Le
-   lecteur du bulletin a ete corrige -- il lisait ces feuilles comme « un pays par
-   ligne » alors que ce sont des historiques groupes par pays -- et le GPL n'y a
-   aucun tarif d'accise francais publie, donc il ne sera pas decompose.
+**Tout le reste du Jalon 5 est fait le 01/12.** Les deux validations de gout ont ete
+tranchees par Baptiste (« ok ») : la carte s'ouvre **sur la liste** (option A) et
+l'objet 3D est la **jauge E -> F** (R1).
 
-**Fait le 01/12** : la jauge d'autonomie est branchee sur la carte (`/v1/stations/
-meilleure`, classement par cout reel, hypotheses affichees), le cadran 3D est pose
-par-dessus avec le cadran SVG pour repli, et les textes de l'OpenAPI et des six outils
-MCP portent enfin leurs accents.
+- **La jauge d'autonomie est sur la carte** : le panneau change de route plutot que
+  de tri -- `/v1/stations/meilleure`, classement par cout reel detour compris,
+  hypotheses affichees -- et le cadran 3D se pose par-dessus le cadran SVG, qui lui
+  sert de repli.
+- **La composition du prix est en production** : `etl fiscalite` a tourne sur le VPS
+  le 01/12 et a charge les trois carburants (sp95 0,6902, gazole 0,6075, gplc 0,1154
+  EUR/L d'accise). La page `/comprendre-le-prix` n'affiche plus « pas disponible », et
+  un test l'exige desormais a chaque deploiement (`COMPOSITION_ATTENDUE`).
+- **Huit anecdotes editoriales**, chacune avec sa source et l'extrait qui la justifie,
+  dans `data/anecdotes.yaml`.
+- **Les textes de l'OpenAPI et des six outils MCP portent leurs accents.**
+
+**Ce que je me suis trompe en chemin, et qui vaut d'etre retenu** : j'ai affirme que
+la France ne publiait aucun tarif d'accise GPL. C'etait faux. Le diagnostic
+n'affichait que 16 des 46 lignes du bloc francais, et le chargement reel sur le VPS a
+sorti la valeur. Corrige dans le code et sur la page.
 
 Avant d'ecrire du Vue : relire `docs/specs/web.md` et `docs/anti-patterns-ia.md`.
 
@@ -266,7 +275,8 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
 `uvx` fonctionne depuis le dépôt git ; depuis PyPI, il faut le compte de Baptiste.
 
 ### J5 — Site complet
-- [ ] 🎨 **[VALIDATION]** Maquettes mobiles de l'accueil et de la carte (captures)
+- [x] 🎨 **[VALIDATION]** Maquettes mobiles de l'accueil et de la carte — **validées**
+      le 01/12/2026 (« ok ») : la carte s'ouvre sur la liste, option A.
 - [x] **Toutes les pages** — 29/11/2026. Captures dans `docs/captures/J5/`.
   - [x] **Fiche station** — `/station/{id}` : prix par carburant en totem avec leur
         date, historique en courbe SVG sans librairie, services, horaires, trois
@@ -287,13 +297,24 @@ obtient bien une **demande de précision** — cinq candidats, dont l'avenue du 
   - [x] **Méthodologie** — `/a-propos` : sources et licences lues dans `/v1/meta`,
         et **six limites** écrites noir sur blanc.
   - [x] **404, erreur, hors ligne** — `app/error.vue` et `/hors-ligne`.
-- [ ] Détails « univers carburant » retenus
-- [ ] [VALIDATION] Objets 3D (descriptions ou croquis, puis prototype de l'objet retenu)
-- [ ] 3D avec replis statiques
+- [x] **Détails « univers carburant »** — prix façon totem, pastilles EN 16942,
+      ticket de caisse, marquage au sol en séparateur, badge « numéro de pompe »,
+      indicateur de fraîcheur en jauge. Le tampon « automate 24 h/24 » a été ajouté
+      puis **retiré** : la fiche le disait déjà dans ses horaires.
+- [x] **[VALIDATION] Objet 3D** — trois croquis soumis (`docs/croquis/objets-3d.png`),
+      **R1 retenu** le 01/12/2026 : la jauge E → F dont l'aiguille suit l'autonomie.
+- [x] **3D avec repli** — `JaugeAutonomie3D.client.vue`, géométrie calculée, rendu à
+      la demande, chargée après le LCP et seulement à l'écran. Son repli est le cadran
+      SVG, pas une image : plus léger, accessible, et il suit la valeur saisie.
 - [x] **PWA et mode hors ligne** — 29/11/2026, manifeste, icônes produites par
       script, service worker écrit à la main. Aucune réponse d'API en cache.
 - [x] **Anecdotes calculées** — 29/11/2026, les chiffres du jour sur l'accueil,
-      chargés après la page. *Les anecdotes **éditoriales** restent à sourcer.*
+      chargés après la page.
+- [x] **Anecdotes éditoriales** — 01/12/2026, huit anecdotes dans
+      `data/anecdotes.yaml`, chacune avec le titre de la page, son URL, la date de
+      consultation et **l'extrait qui la justifie**. Lues sur deux pages de
+      vie-publique.fr. Le module TypeScript est généré et vérifié en CI ; les extraits
+      ne traversent pas jusqu'au navigateur.
 - [x] **Revue `revue-design`** — 01/12/2026, menée par un relecteur qui n'avait pas
       écrit les pages. **Un seul « enfreint » en A/B/C** (C1, l'accueil), deux
       bloquants d'usage, sept importants, quatorze détails. Tous corrigés sauf ceux
@@ -311,6 +332,71 @@ Sortie : Lighthouse mobile ≥ 90 dans les 4 catégories sur chaque page (CI) ; 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-01 (suite) — Le Jalon 5 est fini, et je me suis trompe une fois.**
+  Baptiste a tranche les deux validations d'un « ok » : la carte s'ouvre **sur la
+  liste**, et l'objet 3D est la **jauge E -> F**.
+  **La jauge d'autonomie change de route, pas de tri.** « J'ai 20 km d'autonomie, ou
+  faire le plein ? » n'a pas la meme reponse que « ou est le moins cher ? » : la
+  station la moins chere ne l'est plus des qu'il faut bruler du carburant pour
+  l'atteindre. Le panneau appelle `/v1/stations/meilleure`, affiche le cout reel en
+  heros et **dit ses hypotheses** -- plein de 40 L, 7 L aux 100, aller-retour, 80 %
+  de l'autonomie annoncee seulement.
+  **Les deux routes servent des formes differentes**, et un transtypage aurait donne
+  une carte sans un seul point : `enseigne` y est un texte et non un objet, il n'y a
+  pas de tableau `prix`. La carte ne demande donc plus `Station[]` mais les quatre
+  champs dont elle a besoin, et chaque route s'y ramene.
+  **Le cadran 3D, et trois defauts vus sur la capture.** Le cadran plat
+  transparaissait dessous et on lisait deux aiguilles ; l'arc 3D etait plein quel que
+  soit le niveau ; et le boitier en `--surface` sur un cadran en `--fond` n'avait pas
+  de bord visible. Son repli n'est **pas** une image rendue comme le prevoyait la
+  spec, mais le cadran SVG qui existait deja : plus leger, annonce par les lecteurs
+  d'ecran, et il suit la valeur. Spec corrigee.
+  **Le budget JS comptait les `rel="prefetch"` comme du bloquant** -- le defaut meme
+  qu'il avait ete ecrit pour corriger, d'un cran plus fin. Un prefetch part a
+  l'inactivite et peut ne jamais partir. Mesure corrigee : la carte **bloque sur
+  90 Ko**, comme l'accueil, et prefetche 582 Ko. Elle a donc enfin un plafond.
+  **`etl fiscalite` a echoue sur les vraies donnees, et c'est la partie
+  interessante.** Les feuilles « VAT » et « Excise duties » ne sont pas « un pays par
+  ligne » : ce sont des **historiques groupes par pays**, ou le code du pays n'est
+  porte que par la premiere ligne du bloc et ou chaque ligne ne remplit que les
+  produits dont le tarif a change ce jour-la. Le lecteur prenait la premiere ligne du
+  bloc francais -- datee du 01/08/2026, et qui ne porte que le fioul domestique.
+  Diagnostic fait depuis un runner GitHub, l'hote etant injoignable d'ici.
+  **Et j'en ai tire une conclusion fausse** : que la France ne publiait aucun tarif
+  d'accise GPL. Le diagnostic n'affichait que 16 des 46 lignes du bloc. Le chargement
+  reel sur le VPS a sorti les trois carburants, GPL compris, a 0,1154 EUR/L. Le
+  docstring et la page disaient le contraire ; corriges. Le garde-fou reste : une
+  colonne qui cesserait d'etre renseignee fait sortir son carburant avec un
+  avertissement, au lieu de faire echouer tout le chargement.
+  **La fixture des tests etait d'accord avec le code qui la lisait**, et ne prouvait
+  rien. Reecrite a la forme reelle : huit tests echouent contre le code fautif,
+  verifie en le remettant, et un neuvieme verrouille l'independance a l'ordre des
+  lignes -- sans lui, « prendre la premiere ligne non vide » passerait, les deux
+  coincidant dans le sens ou le classeur est ecrit.
+  **La page a vecu trois jours en « pas disponible » sans qu'aucun deploiement ne
+  s'en plaigne** : le test branchait sur la presence des donnees et passait par
+  l'autre cote. Il tourne desormais contre la production a chaque deploiement, avec
+  `COMPOSITION_ATTENDUE`, et echoue si la page ne montre plus rien.
+  **Les accents.** Les textes du site avaient ete corriges le 29/11 ; ceux de
+  l'OpenAPI et des six outils MCP etaient restes. Ils sont lus par un recruteur dans
+  `/docs` et surtout par un modele, qui restitue ce qu'on lui donne. Rien du contrat
+  n'a bouge, verifie en comparant structure et enumerations. Trois degats trouves en
+  relisant le diff, aucun par le lint : un chemin `docs/a-verifier.md` accentue dans
+  un commentaire, un argument nomme `reference=` accentue dans un doctest, et
+  `configurer` touche par un remplacement sans limite de mot.
+  **Huit anecdotes editoriales**, lues sur deux pages de vie-publique.fr, chacune
+  avec le titre, l'URL, la date de consultation et **l'extrait qui la justifie**. La
+  plus utile explique nos propres donnees : une station qui vend plus de 500 m3 par
+  an **doit** declarer ses prix, sous peine d'amende -- voila pourquoi il manque de
+  toutes petites stations, et seulement celles-la. Le module TypeScript est genere
+  depuis le YAML et verifie en CI ; les extraits ne traversent pas jusqu'au
+  navigateur, et un test l'exige.
+  **Un badge « Automate 24 h/24 » a ete ajoute puis retire** : la fiche le disait
+  deja dans ses horaires, et la classe choisie etait celle de ces phrases-la, qui
+  sont devenues des tampons en petites capitales. Le test est garde, reecrit sur la
+  vraie propriete -- la station le dit **une seule fois**.
+  `make check` vert, **183 captures** au vert, zero refus du limiteur.
 
 - **2026-12-01 — Les deux validations partent, et trois defauts des captures
   elles-memes.**
