@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier } from './outils'
 
 /**
  * La page de l'empreinte carbone.
@@ -10,14 +10,6 @@ import { expect, test } from '@playwright/test'
  * validité, version du jeu, lien vers la ligne. Un test le vérifie, parce que c'est
  * précisément ce qu'un remaniement fait disparaître sans bruit.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 test('le chiffre arrive avec sa provenance complète', async ({ page }, infos) => {
   const plaintes: string[] = []

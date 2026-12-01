@@ -198,3 +198,19 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
 | 2026-12-01 | **L'accueil ne garde qu'une ligne de contexte** | Trois paragraphes avant le champ de recherche faisaient 480 px sur les 667 d'un iPhone SE : la recherche n'etait visible que parce qu'elle est collante. « Indiquez une adresse, ou utilisez votre position » redisait le texte du champ, et la regle de peremption a sa place dans la methodologie. C'est l'anti-pattern C1 de notre propre grille. | Garder l'intro longue ; la deplacer sous les resultats |
 | 2026-12-01 | **Les liens d'itineraire vivent dans un composable partage** | La liste de resultats pointait en dur sur Google Maps avec un commentaire promettant l'adaptation « au Jalon 5 » : sur l'iPhone de Baptiste, l'action principale d'une recherche ouvrait l'application concurrente de celle qui est preinstallee. La fiche, elle, proposait bien les trois. Un seul endroit decide de l'ordre, et un test l'exerce sur les deux plateformes. | Dupliquer la detection dans chaque composant |
 | 2026-12-01 | **La feuille se tire au doigt, sans inertie ni suivi au pixel** | La spec demande une feuille **glissable** *et* une alternative sans geste ; seule l'alternative existait, et sur un telephone la barre grise invite a tirer sans que rien ne se passe. Le geste a deux issues : on deplace la feuille pendant le glissement, et au relachement on bascule au-dela de 48 px. Une animation plus riche couterait du code et du calcul sur l'appareil le plus modeste pour un choix binaire. Un garde-fou empeche le `click` emis au relachement de defaire le glissement. | Une bibliotheque de feuille glissante ; le suivi au pixel avec inertie |
+
+## 2026-12-01
+- **Outils partages des suites de captures** (`web/tests/captures/outils.ts`) : `dossier()`
+  etait recopie dans huit fichiers et `sansNavigationFixe()` dans deux. Ce n'est pas
+  qu'une question de propriete : le masque de la navigation fixe avait ete oublie pour
+  l'accueil, dont deux captures pleine page montraient la barre collante posee au milieu
+  du document. Alternative ecartee : laisser la duplication et corriger l'accueil seul --
+  le prochain fichier aurait eu le meme oubli.
+- **Defaut de `JALON` unifie a `courant`**, repertoire ignore par git. Les huit fichiers
+  portaient trois defauts differents (J0, J1, J5) : une execution lancee sans la variable
+  dispersait une meme serie dans trois repertoires, sans rien dire. Alternative ecartee :
+  echouer si la variable est absente -- plus bruyant, et sans gain, puisqu'un repertoire
+  separe se remarque immediatement (la serie du jalon ne bouge pas).
+- **Capture de la carte feuille repliee** : la seule maquette montrait la feuille
+  depliee, qui occupe 85 dvh. L'etat replie est le second etat de la page et le seul ou
+  la carte occupe l'ecran.

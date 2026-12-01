@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier, sansNavigationFixe } from './outils'
 
 /**
  * Le parcours « chercher une station depuis un téléphone ».
@@ -13,14 +13,6 @@ import { expect, test } from '@playwright/test'
  * simulation ne dirait rien de ce qui compte ici — que les prix arrivent, qu'ils
  * portent leur date, et que la liste soit triée.
  */
-
-const JALON = process.env.JALON ?? 'J1'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 /** Saisit une adresse et choisit un candidat dans la liste de suggestions. */
 async function chercher(page: import('@playwright/test').Page, texte: string) {
@@ -52,9 +44,12 @@ test('le parcours complet : une adresse, puis des prix réels', async ({ page },
 
   // « le Prado » est ambigu : le site doit le dire et proposer, pas deviner.
   await expect(page.getByText(/Plusieurs lieux portent ce nom/)).toBeVisible()
+  // **Pas de masque ici, et pas de pleine page.** La liste des candidats vit dans
+  // la barre collante : la masquer pour la capture masquerait le sujet de la
+  // capture -- et, la premiere fois, a fait echouer le clic qui suit.
   await page.screenshot({
     path: join(await dossier(), `accueil-suggestions-${infos.project.name}.png`),
-    fullPage: true,
+    fullPage: false,
   })
 
   await suggestions.first().click()
@@ -81,6 +76,11 @@ test('le parcours complet : une adresse, puis des prix réels', async ({ page },
   expect(valeurs.length).toBeGreaterThan(0)
   expect([...valeurs].sort((a, b) => a - b)).toEqual(valeurs)
 
+  // La barre de recherche est collante et la navigation est fixe : sur une
+  // capture pleine page, elles se posent au milieu du document, par-dessus le
+  // texte. On les retire ici ; la capture d'ecran de `accueil-clair`, elle, les
+  // garde, puisque c'est ce qu'un visiteur voit.
+  await sansNavigationFixe(page)
   await page.screenshot({
     path: join(await dossier(), `accueil-resultats-${infos.project.name}.png`),
     fullPage: true,
@@ -120,6 +120,7 @@ test("l'accueil en thème sombre", async ({ page }, infos) => {
   const suggestions = await chercher(page, '13008')
   await suggestions.first().click()
   await expect(page.locator('.station').first()).toBeVisible({ timeout: 15_000 })
+  await sansNavigationFixe(page)
   await page.screenshot({
     // « accueil-sombre » est déjà pris par planche.spec.ts, qui capture l'état
     // initial : deux tests qui écrivent le même fichier en parallèle, c'est une

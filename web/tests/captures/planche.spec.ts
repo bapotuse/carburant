@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier, sansNavigationFixe } from './outils'
 
 /**
  * Captures de la planche de style du Jalon 0, et verifications qui n'ont de sens que
@@ -8,15 +8,8 @@ import { expect, test } from '@playwright/test'
  * de defilement horizontal.
  */
 
-const JALON = process.env.JALON ?? 'J0'
 const PAIRES = ['A', 'B', 'C'] as const
 const THEMES = ['clair', 'sombre'] as const
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 for (const paire of PAIRES) {
   for (const theme of THEMES) {
@@ -44,9 +37,6 @@ for (const paire of PAIRES) {
  * retire pour ces captures-là ; les captures d'écran, elles, la gardent puisque
  * c'est ce qu'un visiteur voit.
  */
-async function sansNavigationFixe(page: import('@playwright/test').Page) {
-  await page.addStyleTag({ content: '.barre, .commandes { display: none !important }' })
-}
 
 test('accueil', async ({ page }, infos) => {
   for (const theme of THEMES) {

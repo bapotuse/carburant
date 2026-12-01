@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier, sansNavigationFixe } from './outils'
 
 /**
  * La fiche d'une station, depuis un téléphone.
@@ -14,14 +14,6 @@ import { expect, test } from '@playwright/test'
  * sur de vrais changements de prix, et que l'adresse en capitales du flux officiel
  * s'affiche en français lisible.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 /**
  * Va de l'accueil à la fiche de la première station trouvée, **par la géolocalisation**.
@@ -62,9 +54,6 @@ async function premiereFiche(page: import('@playwright/test').Page) {
  * retire pour ces captures-là ; les captures d'écran, elles, la gardent puisque
  * c'est ce qu'un visiteur voit.
  */
-async function sansNavigationFixe(page: import('@playwright/test').Page) {
-  await page.addStyleTag({ content: '.barre, .commandes { display: none !important }' })
-}
 
 test('depuis la liste, on arrive sur la fiche de la station', async ({ page }, infos) => {
   // La console est surveillée pendant tout le parcours : une politique de sécurité du

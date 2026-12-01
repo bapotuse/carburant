@@ -54,3 +54,6 @@ docs/captures/.playwright/
 # de PNG pour 8 Mo de WebP. Les croquis de `docs/croquis/`, eux, sont des
 # livrables et restent suivis.
 docs/captures/**/*.png
+
+# Captures produites sans JALON : serie de travail, jamais commitee.
+docs/captures/courant/

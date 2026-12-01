@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier } from './outils'
 
 /**
  * La page « Comprendre le prix ».
@@ -13,14 +13,6 @@ import { expect, test } from '@playwright/test'
  * citée. Sans : la page le dit au lieu d'afficher un zéro, ce qui ferait croire
  * qu'un litre ne porte aucune taxe.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 test('la page dit où part l’argent, ou dit qu’elle ne sait pas', async ({ page }, infos) => {
   const plaintes: string[] = []

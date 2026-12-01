@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier } from './outils'
 
 /**
  * La page des tendances.
@@ -15,14 +15,6 @@ import { expect, test } from '@playwright/test'
  * changer de découpage change les chiffres, et que la page dit **sur quoi elle ne
  * porte pas** — prix atypiques écartés, historique incomplet en début de période.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 test('la série arrive, avec sa courbe et ses chiffres', async ({ page }, infos) => {
   const plaintes: string[] = []

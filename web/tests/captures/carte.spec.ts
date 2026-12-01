@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier } from './outils'
 
 /**
  * La carte, depuis un téléphone.
@@ -13,14 +13,6 @@ import { expect, test } from '@playwright/test'
  * Le second vérifie que la carte se charge quand elle le peut, et qu'elle n'a pas
  * emporté la console avec elle.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 /**
  * Attend que la carte n'ait plus rien à charger.

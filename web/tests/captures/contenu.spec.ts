@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { dossier } from './outils'
 
 /**
  * Les pages de contenu : méthodologie et page d'erreur.
@@ -10,14 +10,6 @@ import { expect, test } from '@playwright/test'
  * adresse inconnue rend un **404** et non un 200 avec une jolie page — la différence
  * ne se voit pas à l'œil et change tout pour un moteur de recherche.
  */
-
-const JALON = process.env.JALON ?? 'J5'
-
-async function dossier(): Promise<string> {
-  const chemin = join(import.meta.dirname, '../../../docs/captures', JALON)
-  await mkdir(chemin, { recursive: true })
-  return chemin
-}
 
 test('la méthodologie cite ses sources, ses licences et ses limites', async ({ page }, infos) => {
   const plaintes: string[] = []
