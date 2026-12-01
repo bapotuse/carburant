@@ -55,6 +55,53 @@ async function premiereFiche(page: import('@playwright/test').Page) {
  * c'est ce qu'un visiteur voit.
  */
 
+/**
+ * L'API, telle que le navigateur la joint. En production, c'est le même domaine que
+ * le site, derrière Caddy ; en local, le port 8000.
+ */
+const API =
+  process.env.NUXT_PUBLIC_API_BASE ??
+  (process.env.BASE_URL ? process.env.BASE_URL : 'http://127.0.0.1:8000')
+
+test('une station à automate le dit, et le dit une seule fois', async ({ page }) => {
+  // **L'information décisive la nuit**, et elle ne doit être écrite qu'une fois.
+  //
+  // Un badge « Automate 24 h/24 » avait été ajouté dans l'en-tête avant que ce test
+  // ne montre que la page le disait déjà, plus bas, dans les horaires — et que la
+  // classe choisie pour le badge était celle de ces phrases-là, qui sont devenues
+  // des tampons en petites capitales. Le badge a été retiré : le test garde la
+  // propriété, pas l'ornement.
+  //
+  // La station est choisie en interrogeant l'API, pas écrite en dur : un identifiant
+  // codé ici disparaîtrait du flux un jour, et le test deviendrait vert faute de
+  // sujet au lieu d'échouer.
+  const proches = await page.request.get(`${API}/v1/stations/proches`, {
+    params: { lat: 45.0434, lon: 3.8847, rayon_km: 50, limite: 30 },
+  })
+  expect(proches.ok(), `l'API doit répondre : ${proches.status()}`).toBe(true)
+  const { stations } = (await proches.json()) as { stations: { id: number }[] }
+
+  let trouvee: number | null = null
+  for (const station of stations.slice(0, 15)) {
+    const fiche = await page.request.get(`${API}/v1/stations/${station.id}`)
+    if (!fiche.ok()) continue
+    const detail = (await fiche.json()) as { horaires?: { automate_24_24?: boolean } | null }
+    if (detail.horaires?.automate_24_24) {
+      trouvee = station.id
+      break
+    }
+  }
+
+  // Aucune station d'automate dans l'échantillon : le test n'aurait rien prouvé. On
+  // le dit, plutôt que de passer en silence.
+  expect(trouvee, "aucune station à automate dans l'échantillon : test sans objet").not.toBeNull()
+
+  await page.goto(`/station/${trouvee}`)
+  const mentions = page.locator('.fiche__automate')
+  await expect(mentions).toHaveCount(1)
+  await expect(mentions).toContainText(/24\s*h\s*\/\s*24/)
+})
+
 test('depuis la liste, on arrive sur la fiche de la station', async ({ page }, infos) => {
   // La console est surveillée pendant tout le parcours : une politique de sécurité du
   // contenu trop stricte laisse une page qui s'affiche et où plus rien ne répond,

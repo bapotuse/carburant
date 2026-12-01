@@ -47,7 +47,10 @@ test('la page dit où part l’argent, ou dit qu’elle ne sait pas', async ({ p
 
     // La source est citée, et l'absence du E85 est dite.
     await expect(page.getByRole('link', { name: /Bulletin pétrolier/ })).toBeVisible()
-    await expect(page.getByText(/E85/)).toBeVisible()
+    // `getByText(/E85/)` tout court tombait sur deux éléments depuis que la liste
+    // des carburants non décomposés est écrite à deux endroits : on vise la phrase
+    // de méthode, qui est celle dont l'absence serait grave.
+    await expect(page.locator('.prix__methode')).toContainText(/E85/)
   } else {
     // Pas de zéro affiché : un litre sans taxes n'existe pas, et une page qui
     // l'afficherait serait fausse plutôt qu'incomplète.
