@@ -103,6 +103,11 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
+          # `--repo` partout : ce job ne fait pas de `checkout`, il ne fait que des
+          # requetes HTTP. Sans lui, `gh` cherche un depot git dans le repertoire
+          # courant et s'arrete sur « not a git repository » -- trouve en forcant
+          # l'echec, pas en relisant.
+          DEPOT: ${{ github.repository }}
           ENNUIS: ${{ steps.sonde.outputs.ennuis }}
           SITE: ${{ steps.sonde.outputs.site }}
         run: |
@@ -110,29 +115,30 @@ jobs:
           TITRE="Le site ne repond plus comme il faut"
           # Une seule issue ouverte a la fois : une panne d'une nuit ouvrirait
           # seize issues identiques, et la notification deviendrait du bruit.
-          numero=$(gh issue list --state open --search "$TITRE in:title" \
+          numero=$(gh issue list --repo "$DEPOT" --state open --search "$TITRE in:title" \
             --json number --jq '.[0].number // empty' || true)
           corps=$(printf '%s\n\n%s\n\n%s\n' \
             "Constate le $(date -u '+%d/%m/%Y a %H:%M UTC') sur $SITE :" \
             "$ENNUIS" \
             "[Le journal de la verification](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})")
           if [ -n "$numero" ]; then
-            gh issue comment "$numero" --body "$corps"
+            gh issue comment "$numero" --repo "$DEPOT" --body "$corps"
           else
-            gh issue create --title "$TITRE" --body "$corps" --label surveillance 2>/dev/null \
-              || gh issue create --title "$TITRE" --body "$corps"
+            gh issue create --repo "$DEPOT" --title "$TITRE" --body "$corps"
           fi
 
       - name: Refermer l'issue si tout est revenu
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
         run: |
           set -eu
           TITRE="Le site ne repond plus comme il faut"
-          numero=$(gh issue list --state open --search "$TITRE in:title" \
+          numero=$(gh issue list --repo "$DEPOT" --state open --search "$TITRE in:title" \
             --json number --jq '.[0].number // empty' || true)
           if [ -n "$numero" ]; then
-            gh issue comment "$numero" --body "Tout est revenu, constate le $(date -u '+%d/%m/%Y a %H:%M UTC')."
-            gh issue close "$numero"
+            gh issue comment "$numero" --repo "$DEPOT" \
+              --body "Tout est revenu, constate le $(date -u '+%d/%m/%Y a %H:%M UTC')."
+            gh issue close "$numero" --repo "$DEPOT"
           fi
