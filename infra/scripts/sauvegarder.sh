@@ -268,9 +268,19 @@ sauvegarder() {
 # restaure le schema avec ses 243 partitions et **zero ligne** -- en cinq secondes,
 # ce qui aurait du mettre la puce a l'oreille. Le schema se filtre avec `--schema`,
 # dont on se passe ici : ces trois noms sont uniques dans la base.
+#
+# `dim_carburant` n'est pas decorative : `agregat_prix_jour` la reference, et sans
+# elle la restauration echoue sur « violates foreign key constraint ». Ce qui est
+# en soi une bonne nouvelle -- les contraintes ont bien ete restaurees -- mais il
+# faut lui donner de quoi les satisfaire. Les deux tables de reference qui suivent
+# en dependent aussi, et ce sont celles derriere `/empreinte` et
+# `/comprendre-le-prix` : les restaurer prouve un peu plus pour quelques kilooctets.
 TABLES_D_ESSAI=(
+  --table dim_carburant
   --table dim_station
   --table agregat_prix_jour
+  --table ref_facteur_emission
+  --table ref_composition_prix
   --table execution_etl
 )
 
@@ -334,7 +344,9 @@ restaurer_a_blanc() {
 
   compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
     SELECT 'stations' AS objet, count(*)::text AS valeur FROM marts.dim_station
+    UNION ALL SELECT 'carburants', count(*)::text FROM marts.dim_carburant
     UNION ALL SELECT 'agregats', count(*)::text FROM marts.agregat_prix_jour
+    UNION ALL SELECT 'facteurs CO2', count(*)::text FROM marts.ref_facteur_emission
     UNION ALL SELECT 'executions', count(*)::text FROM meta.execution_etl
     UNION ALL SELECT 'partitions (schema seul, sans donnees)',
                      count(*)::text FROM pg_inherits
