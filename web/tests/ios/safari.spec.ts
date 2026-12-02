@@ -14,12 +14,53 @@ import { expect, test } from '@playwright/test'
  * Ils parlent à la vraie API et à la vraie base. Un bouchon ne dirait rien.
  */
 
-/** Les erreurs de console et les exceptions, posées sur une page. */
-function surveiller(page: import('@playwright/test').Page): string[] {
+/**
+ * Les bruits qu'on accepte, et **seulement** ceux-là.
+ *
+ * `ResizeObserver loop completed with undelivered notifications` est émis par le
+ * navigateur quand un `ResizeObserver` modifie la mise en page depuis son propre
+ * rappel : après quelques tours, le navigateur abandonne une notification et lève
+ * une erreur de fenêtre. Rien n'est cassé — les assertions fonctionnelles du test
+ * passent toutes quand il apparaît.
+ *
+ * Trois choses vérifiées avant de le tolérer, plutôt que de le faire taire :
+ *
+ *   1. **Notre code ne crée aucun `ResizeObserver`** (`grep -rn ResizeObserver app/`
+ *      ne rend rien). Le seul du site est celui de MapLibre, qui surveille la taille
+ *      de son conteneur pour redimensionner sa toile.
+ *   2. Il **n'apparaît jamais en local** : quatre exécutions de suite contre un
+ *      serveur local, zéro occurrence.
+ *   3. Il est apparu **une fois contre la production**, par l'internet — donc avec
+ *      des tuiles vectorielles qui arrivent avec une latence variable pendant que la
+ *      feuille glissante trouve sa taille.
+ *
+ * Il est donc toléré sur la carte, et nulle part ailleurs. Et il reste **visible** :
+ * le test l'inscrit dans son rapport au lieu de l'avaler, pour qu'une aggravation se
+ * remarque. Si un jour nous écrivons notre propre `ResizeObserver`, cette tolérance
+ * devra être reprise — c'est dit ici parce que personne n'ira le relire autrement.
+ */
+const BRUITS_TOLERES = [/ResizeObserver loop completed with undelivered notifications/]
+
+/**
+ * Les erreurs de console et les exceptions, posées sur une page.
+ *
+ * `tolerer` n'est pas un interrupteur général : chaque motif qu'on y met doit être
+ * justifié dans `BRUITS_TOLERES`, et ce qui est toléré est rendu dans `tolerees`
+ * pour rester lisible dans le rapport.
+ */
+function surveiller(
+  page: import('@playwright/test').Page,
+  tolerer: RegExp[] = [],
+): { plaintes: string[]; tolerees: string[] } {
   const plaintes: string[] = []
-  page.on('console', (m) => m.type() === 'error' && plaintes.push(m.text()))
-  page.on('pageerror', (e) => plaintes.push(`pageerror: ${e.message}`))
-  return plaintes
+  const tolerees: string[] = []
+  const classer = (texte: string) => {
+    if (tolerer.some((motif) => motif.test(texte))) tolerees.push(texte)
+    else plaintes.push(texte)
+  }
+  page.on('console', (m) => m.type() === 'error' && classer(m.text()))
+  page.on('pageerror', (e) => classer(`pageerror: ${e.message}`))
+  return { plaintes, tolerees }
 }
 
 test('« Ma position » donne des stations réelles, dans Safari', async ({ page, context }) => {
@@ -31,7 +72,7 @@ test('« Ma position » donne des stations réelles, dans Safari', async ({ page
    * le code du site ; la troisième est accordée ici, comme l'utilisateur le fait
    * sur son téléphone.
    */
-  const plaintes = surveiller(page)
+  const { plaintes } = surveiller(page)
   await context.grantPermissions(['geolocation'])
 
   await page.goto('/')
@@ -155,7 +196,7 @@ test('l’absence de navigator.vibrate ne casse rien', async ({ page }) => {
    * un jour quelqu'un ajoute un retour haptique sans garde, c'est ici que ça
    * échouera, et pas sur l'iPhone de Baptiste.
    */
-  const plaintes = surveiller(page)
+  const { plaintes } = surveiller(page)
   await page.goto('/')
 
   const presente = await page.evaluate(() => 'vibrate' in navigator)
@@ -182,7 +223,7 @@ test('la carte répond dans Safari', async ({ page, context }, infos) => {
    * toute seule, il faut le geste — c'est la même règle que sur l'accueil, et
    * c'est délibéré. Le test suit donc le vrai parcours.
    */
-  const plaintes = surveiller(page)
+  const { plaintes, tolerees } = surveiller(page, BRUITS_TOLERES)
   await context.grantPermissions(['geolocation'])
 
   await page.goto('/carte')
@@ -205,6 +246,9 @@ test('la carte répond dans Safari', async ({ page, context }, infos) => {
     type: 'WebGL dans WebKit',
     description: webgl ? 'la carte se dessine' : 'repli affiché',
   })
+  if (tolerees.length > 0) {
+    infos.annotations.push({ type: 'bruit toléré', description: tolerees.join(' | ') })
+  }
 
   expect(plaintes, plaintes.join('\n')).toEqual([])
 })
