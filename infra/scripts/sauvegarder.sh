@@ -65,9 +65,20 @@ nettoyer() {
   # Une restauration a blanc interrompue peut laisser sa base temporaire : elle
   # occupe alors plusieurs gigaoctets sur un disque deja juste, et un disque plein
   # arrete Postgres. Arrive le 02/12/2026, quand la restauration a manque de place.
-  local restes
+  echo "utilisateur : $UTILISATEUR | base : $BASE"
+  local restes code
+  # `|| code=$?` : sans cela, `set -e` arrete le script sur l'echec de la requete
+  # **sans rien dire**, et on lit un code de sortie sans savoir d'ou il vient. C'est
+  # ce qui est arrive deux fois de suite le 02/12.
+  code=0
   restes=$(compose exec -T db psql -U "$UTILISATEUR" -d postgres -tAc \
-    "SELECT datname FROM pg_database WHERE datname LIKE 'essai_restauration_%'" | tr -d '\r')
+    "SELECT datname FROM pg_database WHERE datname LIKE 'essai_restauration_%'" 2>&1) || code=$?
+  if [ "$code" -ne 0 ]; then
+    echo "la requete a echoue (code $code) :" >&2
+    echo "$restes" >&2
+    exit "$code"
+  fi
+  restes=$(printf '%s' "$restes" | tr -d '\r')
   if [ -z "$restes" ]; then
     echo "aucune."
   else
