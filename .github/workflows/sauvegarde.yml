@@ -65,14 +65,17 @@ jobs:
           } > ~/.ssh/config
           chmod 600 ~/.ssh/config
 
-      - name: Envoyer le script
-        run: scp infra/scripts/sauvegarder.sh vps-carburant:/tmp/sauvegarder.sh
-
+      # **Le script passe par l'entree standard, il n'est pas copie.** `scp` ecrit un
+      # fichier sur le VPS : le 02/12/2026, le disque etait plein et scp a echoue --
+      # et, au passage precedent, avait ecrit un fichier **tronque**, que bash a
+      # execute jusqu'a l'erreur de syntaxe. Un mode de nettoyage qui ne peut pas
+      # s'installer parce que le disque est plein est un mode de nettoyage inutile.
+      # `bash -s` lit le script sur son entree et n'a besoin d'aucune place.
       - name: Executer
         run: |
-          ssh vps-carburant "chmod +x /tmp/sauvegarder.sh && \
-            sudo /tmp/sauvegarder.sh ${{ inputs.action || 'sauvegarder' }}"
+          ssh vps-carburant "sudo bash -s -- ${{ inputs.action || 'sauvegarder' }}" \
+            < infra/scripts/sauvegarder.sh
 
       - name: Effacer la cle
         if: always()
-        run: rm -f ~/.ssh/deploiement ~/.ssh/config /tmp/sauvegarder.sh
+        run: rm -f ~/.ssh/deploiement ~/.ssh/config

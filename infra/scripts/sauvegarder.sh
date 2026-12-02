@@ -61,6 +61,16 @@ BASE=$(lire_cle POSTGRES_DB carburant)
 place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
 
 nettoyer() {
+  # **La place d'abord.** Quand le disque est plein, tout le reste ment : scp
+  # echoue, Postgres refuse d'ecrire, et les messages d'erreur parlent d'autre
+  # chose. C'est ce qui a coute trois executions le 02/12/2026.
+  titre "La place, avant toute chose"
+  df -h /
+  echo "libre : $(place_libre_mo /) Mo"
+
+  titre "Les dumps"
+  ls -lh "$DEPOT" 2>/dev/null || echo "aucun depot"
+
   titre "Les bases d'essai restees en place"
   # Une restauration a blanc interrompue peut laisser sa base temporaire : elle
   # occupe alors plusieurs gigaoctets sur un disque deja juste, et un disque plein
