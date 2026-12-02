@@ -129,10 +129,11 @@ prix sur la periode.
 | 4 | Nom de domaine | mise en ligne | ✅ `carburant.144-24-195-97.sslip.io`, gratuit et sans inscription. Un vrai `.fr` reste possible plus tard : une ligne à changer |
 | 5 | Trois secrets GitHub `VPS_HOST`, `VPS_USER`, `VPS_CLE_PRIVEE` | mise en ligne | ✅ fait le 25/11/2026 |
 | 8 | **Ouvrir le site sur son iPhone** et essayer « Ma position » | confiance dans le parcours mobile réel | ✅ **« Ma position » marche sur son iPhone**, confirmé le 02/12/2026. C'est WebKit, que nos tests ne couvrent pas : les captures `iphone-se` tournent sur Chromium aux métriques de l'iPhone SE. Depuis, **six tests WebKit** le reconduisent à chaque déploiement (`make ios`). Restent deux gestes à essayer sur `/carte` (glisser la carte au doigt, tirer la feuille au pouce) |
-| 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ❌ **plus nécessaire** : `surveillance.yml` fait le travail depuis GitHub, sans compte à créer |
+| 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ↩️ **redevenu nécessaire** le 02/12 : voir la ligne 12. La mesure a tranché contre ma décision du 01/12 |
 | 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. **Gratuit, vérifié** : 20 Go et 50 000 requêtes/mois en Always Free. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
 | 11 | **Agrandir le disque du VPS** | une restauration complète, et une rotation de sauvegardes digne de ce nom | ✅ **fait le 02/12/2026** : volume porté à **200 Go** dans la console, puis action `agrandir` du workflow *Sauvegarde* (`oci-growfs`). `/` passe de 30 Go à **183**, dont **156 libres** — 15 % au lieu de 86 %, en une seconde, sans redémarrage ni coupure. Gratuit : Oracle donne 200 Go de Block Volume |
-| 12 | **Compte healthchecks.io** (gratuit, sans carte) | une alerte dont le réveil sonne vraiment | ⏳ demandé le 02/12. Il avait été écarté le 01/12 pour lui épargner un compte ; la mesure a tranché contre moi — la planification de GitHub n'a déclenché la surveillance **aucune fois** en 17 heures |
+| 12 | **Compte healthchecks.io** (gratuit, sans carte) | une alerte dont le réveil sonne vraiment | ✅ **créé le 02/12**, URL de ping fournie. Le code est écrit, testé et poussé : la collecte annonce `/start`, puis `/0` ou `/fail` avec le résumé de l'exécution. **Reste une action** : ligne 13 |
+| 13 | **Secret GitHub `HEALTHCHECK_URL`** | le signal part depuis la production | ⏳ demandé le 02/12. L'URL a traversé la conversation : la régénérer sur healthchecks.io et coller la **nouvelle** directement dans le secret, jamais dans le chat |
 | 7 | Compte PyPI + 2FA | publier le paquet MCP sous son nom court | 🔜 utile, pas bloquant : `uvx` marche deja depuis le dépôt git |
 | 9 | **[VALIDATION] Nom du paquet MCP** | — | ✅ **`prix-carburant-mcp`**, validé le 28/11/2026 (« ok » sur la recommandation) |
 
@@ -364,16 +365,23 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
       quotidienne est passée **sous systemd sur le VPS** (la planification de GitHub
       n'avait jamais tenu un seul de ses rendez-vous), et elle a été **fait sonner
       pour de vrai** : `status=0/SUCCESS`, dump de 506 Mo, rotation appliquée.
-- [ ] **Alerte en cas d'échec de collecte ou de données trop vieilles** — écrite et
-      fonctionnelle, **mais son réveil ne sonne pas**. `surveillance.yml` fait les
+- [ ] **Alerte en cas d'échec de collecte ou de données trop vieilles** — le bon
+      mécanisme est en place depuis le 02/12 : **la collecte annonce qu'elle a
+      réussi**, et c'est l'absence d'annonce qui alerte (`etl/src/carburant_etl/
+      surveillance.py`). Une machine éteinte, un conteneur mort, une base qui refuse
+      d'écrire : rien de tout cela ne peut envoyer un signal. *Reste* : le secret
+      GitHub `HEALTHCHECK_URL` (ligne 13 du tableau d'attente), puis constater le
+      premier signal réel depuis la production.
+      **Pourquoi il a fallu en changer** — le sondage depuis GitHub était écrit et
+      fonctionnel, **mais son réveil ne sonnait pas**. `surveillance.yml` fait les
       cinq vérifications voulues et ouvre bien une issue (vérifié le 01/12 en forçant
       le chemin d'échec, issue #1 ouverte puis refermée seule). Seulement : mesuré le
       02/12, **la planification de GitHub n'a jamais déclenché ce workflow** — zéro
       run `schedule` en 17 heures sur un `*/30`, et **un seul** événement planifié
       dans tout le dépôt depuis sa création, parti 20 heures après son heure. Le
       01/12 j'avais vérifié que l'alerte *sonne*, pas que le *réveil* sonne.
-      → **Décision à prendre avec Baptiste** (ligne 12 du tableau d'attente). La
-      surveillance doit rester à l'extérieur du VPS : c'est tout son intérêt.
+      `surveillance.yml` reste en filet : il vérifie le certificat et le contenu de
+      la page, ce qu'un signal poussé ne peut pas dire. Il n'est plus le surveillant.
 - [x] **README final** — 01/12/2026. Il annonçait encore « Jalon 0, aucune donnée
       réelle » : corrigé, avec les chiffres mesurés, six captures réelles et les
       compromis qui ont coûté une panne.
@@ -391,6 +399,46 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-02 (alerte) — la collecte annonce qu'elle a reussi, et c'est l'absence
+  d'annonce qui alerte.**
+  Baptiste a cree sa verification healthchecks.io. Le surveillant change de sens :
+  au lieu d'interroger le site, la collecte **pousse** un signal. Une machine
+  eteinte, un conteneur mort, une base qui refuse d'ecrire, un reseau coupe -- rien
+  de tout cela ne peut envoyer un signal, donc tout cela declenche l'alerte. C'est
+  ce que `docs/specs/infra.md` demandait depuis le cadrage.
+  **Et `healthcheck_url` dormait dans la configuration depuis le Jalon 0** : lu dans
+  l'environnement, utilise nulle part. Troisieme fois que ce motif apparait, apres la
+  regle des prix atypiques et le test du dossier `mcp/`. Le chercher avant d'ecrire a
+  epargne un doublon.
+  **Verifie par de vraies requetes avant d'ecrire une ligne** : `/start`, le succes,
+  `/fail` et `/0` repondent 200 OK, et un identifiant inexistant repond **400** --
+  donc une URL mal recopiee se remarque au lieu d'etre avalee.
+  **Trois regles, chacune verrouillee par un test qui echoue contre son defaut.**
+  1. **Ne jamais faire echouer la collecte.** Demontre en vrai, et pas seulement en
+     test : `hc-ping.com` n'est pas resoluble depuis le conteneur de l'ETL dans cet
+     environnement, et la collecte #43 a charge ses 9 831 stations malgre les deux
+     signaux perdus.
+  2. **Ne jamais journaliser l'URL.** C'est une **capacite** : qui la detient ne lit
+     rien, mais peut envoyer de faux signaux et donc **faire taire** l'alerte. Seul
+     l'hote sort. Et j'ai failli la laisser fuiter : la premiere version du message
+     de `preparer-le-vps.sh` affichait `${URL#*//}`, qui ne retire que le schema --
+     l'identifiant partait en entier dans le journal du deploiement.
+  3. **Dire ce qui s'est passe.** Le resume de l'execution voyage avec le signal, donc
+     l'alerte porte la derniere sortie reelle au lieu de « aucun signal recu ». Et le
+     **succes** est journalise : sans cela, « aucun avertissement » ne distingue pas
+     « signal transmis » de « aucune URL configuree » -- le cas dangereux, puisqu'on
+     se croit couvert.
+  **Un piege d'arithmetique du surveillant** : un echec qualite bloquant fait sortir
+  l'ETL en 1 **sans lever**. Sans `marquer_echec`, le gestionnaire de contexte
+  annoncerait une reussite, et une collecte qui charge des donnees fausses passerait
+  pour bonne.
+  **Et une erreur de methode a corriger chez moi** : en verifiant qu'un test echoue
+  contre son defaut, mon remplacement de texte n'a rien trouve -- `ruff format` avait
+  reformate le fichier entre-temps -- et le script a reecrit le contenu inchange en
+  silence. Les huit tests passaient donc « contre le defaut », ce qui ne prouvait
+  rien. Toute injection de defaut porte desormais une assertion.
+  `make check` vert : 339 tests Python, 161 front.
 
 - **2026-12-02 (disque) — 200 Go, et quatre defauts que seule l'execution a montres.**
   Baptiste a porte le volume de 50 a 200 Go. `oci-growfs` a etendu la partition, le
