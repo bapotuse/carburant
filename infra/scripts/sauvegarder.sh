@@ -13,6 +13,8 @@
 #                      attache. A lancer APRES avoir agrandi le volume dans la
 #                      console Oracle : la console change la taille du disque, elle
 #                      ne touche pas a la partition ni au volume logique.
+#   essai-minuterie    declenche la minuterie systemd a la main et montre ce qu'elle
+#                      a fait. Une minuterie qui n'a jamais sonne ne prouve rien.
 #
 # Le format est `custom` (-Fc) : compresse, et surtout restaurable **table par
 # table**. Un dump SQL en clair de 64 millions de lignes ne se restaure qu'en entier.
@@ -488,6 +490,47 @@ restaurer_a_blanc() {
      WHERE ST_DWithin(geom, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
 }
 
+# La minuterie, eprouvee pour de vrai.
+#
+# Le deploiement installe `carburant-sauvegarde.timer` et `systemctl list-timers`
+# montre qu'elle est armee. Cela ne prouve pas qu'elle **fonctionne** : le service
+# tourne sous systemd, en root, avec l'environnement de systemd -- pas celui d'une
+# session ssh. Un `docker` absent du PATH, un `WorkingDirectory` manquant ou un
+# `.env` illisible ne se verraient qu'au premier rendez-vous, a 3 h 41, en silence.
+#
+# C'est la lecon du 01/12/2026, ou l'alerte etait en place depuis une heure et
+# n'aurait rien notifie : **ce qui n'a jamais sonne n'est pas verifie**. On declenche
+# donc le service a la main, on attend qu'il finisse, et on montre son verdict.
+essai_minuterie() {
+  titre "Etat de la minuterie"
+  systemctl list-timers carburant-sauvegarde.timer --all --no-pager
+
+  titre "Declenchement a la main"
+  # `--wait` rend la main quand le service a fini, et propage son code de sortie :
+  # sans lui on verrait « started » et rien de plus.
+  if systemctl start --wait carburant-sauvegarde.service; then
+    echo "le service a rendu la main sans erreur."
+  else
+    echo "LE SERVICE A ECHOUE." >&2
+  fi
+
+  titre "Verdict de systemd"
+  systemctl status carburant-sauvegarde.service --no-pager -l || true
+
+  titre "Ce que le service a ecrit"
+  journalctl -u carburant-sauvegarde.service -n 40 --no-pager
+
+  # Le code de sortie du dernier passage, tel que systemd l'a retenu.
+  local resultat
+  resultat=$(systemctl show carburant-sauvegarde.service -p Result --value)
+  echo
+  echo "Result=$resultat"
+  if [ "$resultat" != "success" ]; then
+    echo "La minuterie ne sauvegarderait pas a 3 h 41." >&2
+    exit 1
+  fi
+}
+
 # Sourcé par les tests : on ne lance rien.
 if [ "$SOURCE_POUR_TEST" = 1 ]; then
   return 0
@@ -499,6 +542,7 @@ case "${1:-sauvegarder}" in
   sauvegarder) sauvegarder ;;
   restaurer-a-blanc) restaurer_a_blanc ;;
   agrandir) agrandir ;;
-  *) echo "usage: $0 {nettoyer|mesurer|sauvegarder|restaurer-a-blanc|agrandir}" >&2
+  essai-minuterie) essai_minuterie ;;
+  *) echo "usage: $0 {nettoyer|mesurer|sauvegarder|restaurer-a-blanc|agrandir|essai-minuterie}" >&2
      exit 2 ;;
 esac
