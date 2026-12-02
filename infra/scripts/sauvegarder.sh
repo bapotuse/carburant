@@ -26,12 +26,28 @@ DEPOT=/var/sauvegardes/carburant
 # reproductibles**. `etl backfill` reconstruit les vingt ans depuis les archives
 # publiques en 3 h 20. La sauvegarde epargne ces 3 h 20 ; elle n'est pas la seule
 # copie de quoi que ce soit. Une copie hors du VPS reste a decider avec Baptiste.
-QUOTIDIENNES=4
-HEBDOMADAIRES=2
+# **2 et 1, et non 4 et 2.** Seconde correction, apres l'incident du 02/12/2026 :
+# le disque est monte a 100 %. Avec 3,8 Go libres et un dump a 505 Mo, une rotation
+# 4+2 accumulerait 3,0 Go et n'en laisserait que 0,8 -- c'est-a-dire exactement la
+# marge qui n'a pas suffi. 2+1 occupe 1,5 Go et en laisse 2,3.
+#
+# C'est peu d'historique, et c'est assume : ces donnees se reconstruisent depuis les
+# archives publiques en 3 h 20. Le vrai remede est la copie **hors du VPS**, qui
+# attend une decision de Baptiste -- la seule chose qui fera remonter ces chiffres.
+QUOTIDIENNES=2
+HEBDOMADAIRES=1
 
 # En dessous, on ne sauvegarde pas : un disque plein arrete Postgres, et une
 # sauvegarde qui met la production a terre est pire que pas de sauvegarde.
-MARGE_MINIMALE_MO=1500
+#
+# **1500 Mo etait trop bas, c'est 2000.** Le 02/12/2026 le disque est passe a 100 % :
+# la sauvegarde s'etait arretee a temps, mais la restauration a blanc, elle, a rempli
+# les 3,5 Go restants. Le garde-fou ne protege que ce qu'il surveille.
+MARGE_MINIMALE_MO=2000
+
+# La restauration a blanc, elle, demande bien plus : le schema complet plus trois
+# tables. Mesure faite a 3,5 Go libres, qui n'ont pas suffi.
+MARGE_RESTAURATION_MO=2500
 
 cd "$RACINE"
 compose() { docker compose -f compose.prod.yaml "$@"; }
@@ -263,6 +279,15 @@ restaurer_a_blanc() {
   temporaire="essai_restauration_$(date -u +%s)"
 
   titre "Restauration a blanc de $(basename "$derniere")"
+  local libre
+  libre=$(place_libre_mo /)
+  echo "libre : ${libre} Mo"
+  if [ "$libre" -lt "$MARGE_RESTAURATION_MO" ]; then
+    echo "moins de ${MARGE_RESTAURATION_MO} Mo libres : on ne restaure pas." >&2
+    echo "Une restauration qui remplit le disque arrete Postgres, et c'est arrive" >&2
+    echo "le 02/12/2026. Faire de la place d'abord : \`nettoyer\`." >&2
+    exit 1
+  fi
   # Une base **temporaire**, jamais la base de production : une restauration qui
   # ecrase ce qu'elle est censee proteger est le scenario qu'on veut eviter.
   compose exec -T db psql -U "$UTILISATEUR" -d postgres -c "CREATE DATABASE $temporaire;"

@@ -19,8 +19,8 @@
 #     bash infra/tests/rotation.sh
 set -euo pipefail
 DEPOT=$(mktemp -d)
-QUOTIDIENNES=4
-HEBDOMADAIRES=2
+QUOTIDIENNES=2
+HEBDOMADAIRES=1
 
 rotation() {
   local gardees
@@ -47,8 +47,8 @@ for j in 01 02 03 04 05 06; do
 done
 rotation
 restants=$(find "$DEPOT" -name 'carburant-*.dump' | wc -l)
-echo "  reste $restants fichiers (attendu 4)"
-[ "$restants" = "4" ] || { echo "ECHEC"; exit 1; }
+echo "  reste $restants fichiers (attendu 2)"
+[ "$restants" = "2" ] || { echo "ECHEC"; exit 1; }
 find "$DEPOT" -name 'carburant-*' -printf '  garde %f\n' | sort
 
 echo
@@ -82,11 +82,11 @@ done
 rotation
 jours=$(find "$DEPOT" -name 'carburant-*.dump' -printf '%f\n' | cut -c12-21 | sort -u | wc -l)
 fichiers=$(find "$DEPOT" -name 'carburant-*.dump' | wc -l)
-echo "  reste $fichiers fichiers sur $jours jours distincts (attendu 4 et 4)"
-[ "$jours" = "4" ] && [ "$fichiers" = "4" ] || { echo "  ECHEC"; exit 1; }
+echo "  reste $fichiers fichiers sur $jours jours distincts (attendu 2 et 2)"
+[ "$jours" = "2" ] && [ "$fichiers" = "2" ] || { echo "  ECHEC"; exit 1; }
 # Et c'est la **derniere** du 01/12 qui survit, pas la premiere.
 if [ -e "$DEPOT/carburant-2026-12-05T100000Z.dump" ]; then
-  echo "  les quatre derniers jours sont gardes : correct"
+  echo "  les derniers jours sont gardes : correct"
 else
   echo "  ECHEC : le jour le plus recent manque"; exit 1
 fi

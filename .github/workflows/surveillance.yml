@@ -72,6 +72,19 @@ jobs:
           [ "$stations" -gt 5000 ] 2>/dev/null \
             || ennuis="$ennuis\n- /v1/meta annonce $stations stations actives"
 
+          # L'espace disque, **vu depuis le site**. On ne peut pas lire `df` d'ici,
+          # mais une base qui ne peut plus ecrire se voit : la collecte s'arrete, et
+          # `/v1/sante` bascule. Ce qu'on surveille en plus ici, c'est la **fraicheur
+          # fine** -- un age de collecte qui grimpe sans que la sonde soit encore
+          # rouge est le premier signe d'un disque qui se remplit. Le 02/12/2026, le
+          # disque est passe a 100 % et le site repondait encore : rien ne l'a dit.
+          age=$(curl -sS --max-time 25 "$SITE/v1/meta" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("age_derniere_collecte_minutes") or 0)' \
+            2>/dev/null || echo 9999)
+          echo "age de la derniere collecte : $age min"
+          [ "$age" -lt 45 ] 2>/dev/null \
+            || ennuis="$ennuis\n- la derniere collecte remonte a $age minutes (elle tourne toutes les 15)"
+
           # Le certificat. Caddy le renouvelle seul ; on veut le savoir si non.
           hote=$(echo "$SITE" | sed -E 's#^https?://##; s#/.*##')
           fin=$(echo | openssl s_client -servername "$hote" -connect "$hote:443" 2>/dev/null \
