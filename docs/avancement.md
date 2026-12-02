@@ -403,6 +403,13 @@ Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le documen
   **Les quotas sont par compte, et je ne vois pas sa console.** Un volume orphelin
   d'une instance supprimee consommerait ces 200 Go sans que rien ici ne le montre.
   C'est dit dans la question plutot que suppose.
+  **Et 3,40 Gio du disque actuel ne sont pas partitionnes.** `parted` le dit, et
+  c'est le seul outil qui le disait : ni `df`, ni `lsblk`, ni `vgs` ne montrent la
+  place situee au-dela de la derniere partition. Les partitions s'arretent a
+  46,6 Gio sur un disque de 50. Cette place est deja payee et n'a jamais servi :
+  la recuperer ferait passer la place libre de 3,4 a 6,8 Go, sans toucher au
+  compte de Baptiste. Nouvelle action `agrandir` dans le workflow de sauvegarde,
+  qui appelle `oci-growfs` -- l'outil d'Oracle, qui ne fait que grandir.
   **Un faux soupcon, verifie avant d'etre annonce** : `/var/lib/docker` pese 12 Go et
   la place libre baissait a chaque poussee ; j'ai cru a des images qui
   s'accumulaient. Le deploiement les nettoie deja (`docker image prune`), et ces
