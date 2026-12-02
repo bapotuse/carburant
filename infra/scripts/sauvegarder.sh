@@ -502,6 +502,23 @@ restaurer_a_blanc() {
 # n'aurait rien notifie : **ce qui n'a jamais sonne n'est pas verifie**. On declenche
 # donc le service a la main, on attend qu'il finisse, et on montre son verdict.
 essai_minuterie() {
+  titre "Le fichier que systemd va executer"
+  # Pas celui-ci : systemd lance `/opt/carburant/sauvegarder.sh`, installe par le
+  # dernier deploiement. Les deux peuvent diverger, et c'est arrive -- le premier
+  # essai est mort sur « line 505: ce: command not found » alors que le fichier du
+  # depot en comptait 504. On regarde donc ce qui est vraiment la.
+  local installe=/opt/carburant/sauvegarder.sh
+  if [ ! -f "$installe" ]; then
+    echo "$installe est absent : le deploiement ne l'a pas installe." >&2
+    exit 1
+  fi
+  echo "lignes   : $(wc -l < "$installe")"
+  echo "empreinte: $(md5sum "$installe" | cut -d' ' -f1)"
+  echo "date     : $(date -r "$installe" -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "syntaxe  : $(bash -n "$installe" 2>&1 && echo 'correcte')"
+  echo "--- vingt dernieres lignes ---"
+  tail -20 "$installe" | cat -A | sed 's/\$$//'
+
   titre "Etat de la minuterie"
   systemctl list-timers carburant-sauvegarde.timer --all --no-pager
 
