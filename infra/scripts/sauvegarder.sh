@@ -446,14 +446,36 @@ restaurer_a_blanc() {
     exit 1
   fi
 
+  # **Et on compte les prix, qui sont la raison d'etre de la sauvegarde.**
+  #
+  # La premiere version de cette verification comptait les stations, les agregats et
+  # les partitions -- tout sauf `fact_prix`, parce que l'essai d'alors ne restaurait
+  # pas ses donnees. Elle a survecu au passage a la restauration complete, et aurait
+  # donc declare « reussie » une restauration ou les 64 millions de changements de
+  # prix manquaient : les 243 partitions existaient, vides, et rien ne s'en
+  # plaignait. C'est exactement le defaut du tout premier essai, un cran plus haut.
+  #
+  # Un vrai `count(*)` sur 64 millions de lignes, pas une estimation : `reltuples`
+  # vaut -1 sur une table que personne n'a encore analysee, ce qui est le cas d'une
+  # base qui vient d'etre restauree. Compte une trentaine de secondes.
+  local prix
+  prix=$(compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -tAc \
+    "SELECT count(*) FROM marts.fact_prix" | tr -d '\r')
+  echo "changements de prix restaures : ${prix:-0}"
+  if [ "${prix:-0}" -lt 50000000 ]; then
+    echo "seulement ${prix:-0} changements de prix : la restauration est incomplete." >&2
+    echo "La base de production en compte plus de 64 millions. Une sauvegarde qui" >&2
+    echo "ne les rend pas ne protege rien." >&2
+    exit 1
+  fi
+
   compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
     SELECT 'stations' AS objet, count(*)::text AS valeur FROM marts.dim_station
     UNION ALL SELECT 'carburants', count(*)::text FROM marts.dim_carburant
     UNION ALL SELECT 'agregats', count(*)::text FROM marts.agregat_prix_jour
     UNION ALL SELECT 'facteurs CO2', count(*)::text FROM marts.ref_facteur_emission
     UNION ALL SELECT 'executions', count(*)::text FROM meta.execution_etl
-    UNION ALL SELECT 'partitions (schema seul, sans donnees)',
-                     count(*)::text FROM pg_inherits
+    UNION ALL SELECT 'partitions de fact_prix', count(*)::text FROM pg_inherits
                       WHERE inhparent = 'marts.fact_prix'::regclass;"
 
   # Une base restauree doit aussi **repondre** : un comptage ne prouve pas que les
