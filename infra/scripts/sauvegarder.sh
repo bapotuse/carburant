@@ -275,13 +275,20 @@ sauvegarder() {
 # faut lui donner de quoi les satisfaire. Les deux tables de reference qui suivent
 # en dependent aussi, et ce sont celles derriere `/empreinte` et
 # `/comprendre-le-prix` : les restaurer prouve un peu plus pour quelques kilooctets.
-TABLES_D_ESSAI=(
+# **Deux passes, et c'est l'ordre qui l'impose.** `pg_restore --data-only` charge
+# dans l'ordre de l'archive, pas dans l'ordre des dependances : `agregat_prix_jour`
+# y precede `dim_carburant`, et la cle etrangere echoue meme quand les deux tables
+# sont demandees. `--disable-triggers` reglerait le probleme en exigeant les droits
+# de superutilisateur ; deux invocations ne demandent rien.
+TABLES_REFERENCE=(
   --table dim_carburant
   --table dim_station
+  --table execution_etl
+)
+TABLES_DEPENDANTES=(
   --table agregat_prix_jour
   --table ref_facteur_emission
   --table ref_composition_prix
-  --table execution_etl
 )
 
 restaurer_a_blanc() {
@@ -323,9 +330,12 @@ restaurer_a_blanc() {
   # la verification finale ne prouverait rien.
   compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
     --schema-only < "$derniere"
-  # Puis les donnees des seules tables retenues.
+  # Puis les donnees : les tables referencees d'abord, celles qui les referencent
+  # ensuite.
   compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
-    --data-only "${TABLES_D_ESSAI[@]}" < "$derniere"
+    --data-only "${TABLES_REFERENCE[@]}" < "$derniere"
+  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
+    --data-only "${TABLES_DEPENDANTES[@]}" < "$derniere"
   fin=$(date +%s)
   echo "restauree en $((fin - debut)) s"
   echo "place libre apres : $(place_libre_mo /) Mo"
