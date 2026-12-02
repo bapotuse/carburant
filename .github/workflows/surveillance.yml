@@ -15,6 +15,27 @@ name: Surveillance
 #   - `/v1/meta` donne des stations     : la base n'est pas vide
 #   - le certificat expire dans > 10 j  : Caddy renouvelle seul, mais on veut le
 #                                         savoir avant le visiteur si ca coince
+#
+# **AVERTISSEMENT MESURE LE 02/12/2026 : la planification de GitHub ne tient pas
+# ses rendez-vous.** Ce workflow demande `*/30 * * * *` depuis le 01/12 a 23 h 33.
+# Dix-sept heures plus tard, il avait tourne **zero fois** de lui-meme ; tous ses
+# runs etaient des declenchements manuels. Et sur l'ensemble du depot, un seul
+# evenement `schedule` s'etait produit depuis toujours -- celui de `fiscalite.yml`,
+# parti **20 heures apres** son heure. Les evenements planifies de GitHub sont « au
+# mieux » : retardes, et parfois sautes.
+#
+# Consequence a tenir en tete : **ce workflow est un filet, pas une garantie**. Le
+# 01/12, la verification « l'alerte sonne-t-elle ? » avait porte sur le chemin
+# d'echec -- l'issue s'ouvre bien -- et pas sur le declencheur lui-meme. Une alerte
+# qui n'a jamais sonne n'est pas une alerte ; une alerte dont le reveil ne sonne pas
+# non plus.
+#
+# Ce qui a change ailleurs : la **sauvegarde quotidienne** ne depend plus de GitHub,
+# elle est passee sous systemd sur le VPS (`infra/scripts/sur-le-vps.sh`), avec
+# `Persistent=true` pour rattraper un rendez-vous manque. La surveillance, elle, doit
+# rester **a l'exterieur** du VPS : c'est tout son interet, et c'est pourquoi elle
+# reste ici en attendant une decision de Baptiste (healthchecks.io, gratuit, demande
+# un compte).
 
 on:
   workflow_dispatch:

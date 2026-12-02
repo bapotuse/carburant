@@ -113,3 +113,47 @@ titre "Menage"
 # volumes ni aux conteneurs : uniquement aux images qui ne servent plus.
 sudo docker image prune -f >/dev/null
 echo "Images inutilisees supprimees."
+
+titre "Sauvegarde planifiee"
+# **La planification de GitHub ne tient pas ses rendez-vous, et c'est mesure.**
+#
+# `sauvegarde.yml` demandait une sauvegarde quotidienne a 3 h 41 UTC depuis le
+# 01/12/2026 23 h 31. Le 02/12 a 17 h, le depot entier comptait **un seul run
+# planifie** -- celui de `fiscalite.yml`, parti **20 heures apres** son heure. Les
+# evenements `schedule` de GitHub sont « au mieux » : retardes, et parfois sautes.
+# Toutes les sauvegardes faites jusqu'ici l'avaient ete a la main.
+#
+# La collecte, elle, tourne toutes les quinze minutes depuis une semaine, par
+# supercronic **dans le VPS**. La sauvegarde rejoint donc la machine, sous systemd.
+# Elle n'a de toute facon rien a faire ailleurs : c'est une operation locale.
+#
+# `Persistent=true` n'est pas decoratif : apres une machine eteinte ou un
+# redemarrage pendant le creneau, systemd rattrape la sauvegarde manquee au
+# demarrage. C'est precisement ce que cron -- et le planificateur de GitHub -- ne
+# savent pas faire.
+sudo tee /etc/systemd/system/carburant-sauvegarde.service > /dev/null <<'UNITE'
+[Unit]
+Description=Sauvegarde de la base Carburant
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/carburant/sauvegarder.sh sauvegarder
+UNITE
+
+sudo tee /etc/systemd/system/carburant-sauvegarde.timer > /dev/null <<'MINUTERIE'
+[Unit]
+Description=Sauvegarde quotidienne de la base Carburant
+
+[Timer]
+OnCalendar=*-*-* 03:41:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+MINUTERIE
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now carburant-sauvegarde.timer
+sudo systemctl list-timers carburant-sauvegarde.timer --no-pager

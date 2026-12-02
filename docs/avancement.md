@@ -132,6 +132,7 @@ prix sur la periode.
 | 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ❌ **plus nécessaire** : `surveillance.yml` fait le travail depuis GitHub, sans compte à créer |
 | 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. **Gratuit, vérifié** : 20 Go et 50 000 requêtes/mois en Always Free. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
 | 11 | **Agrandir le disque du VPS** | une restauration complète, et une rotation de sauvegardes digne de ce nom | ✅ **fait le 02/12/2026** : volume porté à **200 Go** dans la console, puis action `agrandir` du workflow *Sauvegarde* (`oci-growfs`). `/` passe de 30 Go à **183**, dont **156 libres** — 15 % au lieu de 86 %, en une seconde, sans redémarrage ni coupure. Gratuit : Oracle donne 200 Go de Block Volume |
+| 12 | **Compte healthchecks.io** (gratuit, sans carte) | une alerte dont le réveil sonne vraiment | ⏳ demandé le 02/12. Il avait été écarté le 01/12 pour lui épargner un compte ; la mesure a tranché contre moi — la planification de GitHub n'a déclenché la surveillance **aucune fois** en 17 heures |
 | 7 | Compte PyPI + 2FA | publier le paquet MCP sous son nom court | 🔜 utile, pas bloquant : `uvx` marche deja depuis le dépôt git |
 | 9 | **[VALIDATION] Nom du paquet MCP** | — | ✅ **`prix-carburant-mcp`**, validé le 28/11/2026 (« ok » sur la recommandation) |
 
@@ -358,11 +359,16 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
       Procédure dans [`docs/restauration.md`](restauration.md).
       *Reste : la restauration ne porte que sur une partie des données, faute de
       place — voir la ligne suivante.*
-- [x] **Alerte en cas d'échec de collecte ou de données trop vieilles** — 01/12/2026,
-      `surveillance.yml` interroge le site **depuis GitHub** toutes les demi-heures et
-      ouvre une issue. Pas healthchecks.io, qui demande un compte à Baptiste. Quatre
-      vérifications : l'accueil et son titre, `/v1/sante`, le compte de stations, et
-      l'expiration du certificat. Vert au premier essai.
+- [ ] **Alerte en cas d'échec de collecte ou de données trop vieilles** — écrite et
+      fonctionnelle, **mais son réveil ne sonne pas**. `surveillance.yml` fait les
+      cinq vérifications voulues et ouvre bien une issue (vérifié le 01/12 en forçant
+      le chemin d'échec, issue #1 ouverte puis refermée seule). Seulement : mesuré le
+      02/12, **la planification de GitHub n'a jamais déclenché ce workflow** — zéro
+      run `schedule` en 17 heures sur un `*/30`, et **un seul** événement planifié
+      dans tout le dépôt depuis sa création, parti 20 heures après son heure. Le
+      01/12 j'avais vérifié que l'alerte *sonne*, pas que le *réveil* sonne.
+      → **Décision à prendre avec Baptiste** (ligne 12 du tableau d'attente). La
+      surveillance doit rester à l'extérieur du VPS : c'est tout son intérêt.
 - [x] **README final** — 01/12/2026. Il annonçait encore « Jalon 0, aucune donnée
       réelle » : corrigé, avec les chiffres mesurés, six captures réelles et les
       compromis qui ont coûté une panne.

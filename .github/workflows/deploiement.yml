@@ -167,7 +167,12 @@ jobs:
           # le donner a l'utilisateur pour que scp puisse y ecrire sans sudo.
           ssh deploiement-carburant \
             'sudo mkdir -p /opt/carburant/infra/caddy && sudo chown -R "$USER:$USER" /opt/carburant'
+          # `sauvegarder.sh` part aussi : la sauvegarde quotidienne est passee sous
+          # systemd sur le VPS, la planification de GitHub n'ayant jamais tenu un
+          # seul de ses rendez-vous (mesure du 02/12). Le fichier est donc installe
+          # a chaque deploiement, et reste a jour avec le depot.
           scp compose.prod.yaml infra/scripts/sur-le-vps.sh infra/scripts/preparer-le-vps.sh \
+            infra/scripts/sauvegarder.sh \
             deploiement-carburant:/opt/carburant/
           scp infra/caddy/Caddyfile deploiement-carburant:/opt/carburant/infra/caddy/Caddyfile
           ssh deploiement-carburant 'chmod +x /opt/carburant/*.sh'
