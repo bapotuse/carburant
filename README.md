@@ -110,6 +110,7 @@ Le site répond sur <http://localhost:3000>, la documentation de l'API sur
 | `make etl` | lance une collecte complète |
 | `make check` | lint, formatage, typage et tests, des deux côtés |
 | `make captures` | produit les captures mobiles dans `docs/captures/` |
+| `make ios` | joue le site dans WebKit, le moteur de Safari |
 | `make deploy` | déploie sur le VPS |
 | `make anecdotes` | régénère les anecdotes éditoriales depuis `data/anecdotes.yaml` |
 | `cd web && pnpm lighthouse` | mesure Lighthouse sur le site construit |

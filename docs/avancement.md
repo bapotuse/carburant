@@ -128,7 +128,7 @@ prix sur la periode.
 | 3 | Ports 80 et 443 dans la *security list* du VCN Oracle | mise en ligne | ✅ fait le 25/11/2026 |
 | 4 | Nom de domaine | mise en ligne | ✅ `carburant.144-24-195-97.sslip.io`, gratuit et sans inscription. Un vrai `.fr` reste possible plus tard : une ligne à changer |
 | 5 | Trois secrets GitHub `VPS_HOST`, `VPS_USER`, `VPS_CLE_PRIVEE` | mise en ligne | ✅ fait le 25/11/2026 |
-| 8 | **Ouvrir le site sur son iPhone** et essayer « Ma position » | confiance dans le parcours mobile réel | ✅ **« Ma position » marche sur son iPhone**, confirmé le 02/12/2026. C'est WebKit, que nos tests ne couvrent pas : les captures `iphone-se` tournent sur Chromium aux métriques de l'iPhone SE. Restent deux gestes à essayer sur `/carte` (glisser la carte au doigt, tirer la feuille au pouce) |
+| 8 | **Ouvrir le site sur son iPhone** et essayer « Ma position » | confiance dans le parcours mobile réel | ✅ **« Ma position » marche sur son iPhone**, confirmé le 02/12/2026. C'est WebKit, que nos tests ne couvrent pas : les captures `iphone-se` tournent sur Chromium aux métriques de l'iPhone SE. Depuis, **six tests WebKit** le reconduisent à chaque déploiement (`make ios`). Restent deux gestes à essayer sur `/carte` (glisser la carte au doigt, tirer la feuille au pouce) |
 | 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ❌ **plus nécessaire** : `surveillance.yml` fait le travail depuis GitHub, sans compte à créer |
 | 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. **Gratuit, vérifié** : 20 Go et 50 000 requêtes/mois en Always Free. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
 | 11 | **Agrandir le disque du VPS** — de 50 Go à 150 ou 200, dans la console Oracle Cloud | une restauration complète, et une rotation de sauvegardes digne de ce nom | ⏳ demandé le 02/12. **Gratuit, vérifié** : Oracle donne 200 Go de Block Volume, boot et block confondus. Le VPS en utilise 50 et il reste 3,3 Go libres sur `/` |
@@ -379,6 +379,44 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-02 (Safari) — le site tourne enfin sur le moteur de l'appareil reel.**
+  Baptiste a confirme « Ma position » a la main. Une verification qu'une personne
+  doit rejouer n'est pas une verification : **six tests la reconduisent**, dans
+  **WebKit**, apres chaque deploiement -- `make ios` en local, job « Le site dans
+  Safari » contre la production. Verts au premier essai sur le runner, 20,4 s.
+  **Quatre de ces tests ne peuvent rien dire sur Chromium**, et c'est tout
+  l'interet : le zoom au focus des champs, `env(safe-area-inset-*)`, l'absence de
+  `navigator.vibrate`, et la politique de geolocalisation d'iOS. Les 183 captures
+  tournent sur Chromium aux dimensions de l'iPhone SE : la mise en page y est
+  juste, le moteur n'est pas le bon.
+  **Les deux tests specifiques sont verifies en remettant leur defaut**, parce
+  qu'un test qui n'echoue pas contre le defaut qu'il surveille ne prouve rien.
+  Premiere tentative : retirer le `max(1rem, ...)` de la police du champ. Elle n'a
+  rien prouve -- `--t-m` vaut **17 px**, donc au-dessus du seuil de zoom d'iOS. Le
+  defaut a ete provoque pour de vrai, a 15 px : « Safari zoomera au focus de :
+  search a 15 px ». Et retirer `safe-area-inset` des quatre fichiers qui s'en
+  servent fait echouer l'autre.
+  **Le job tourne contre la production et pas en local, pour une raison precise** :
+  iOS n'accorde la geolocalisation qu'a une origine securisee. `127.0.0.1` en est
+  une par convention, `https://` en est une pour de vrai. La production n'est de
+  toute facon pas joignable depuis la session : son nom porte une adresse IP, que
+  la politique reseau refuse d'autoriser comme service public -- ce qui explique
+  pourquoi tous les diagnostics de production passent par un runner GitHub.
+  **Deux de mes erreurs en chemin.** J'ai servi la previsualisation sur le port
+  3100 pour eviter le conteneur `web` : les trois tests qui ont besoin de donnees
+  ont echoue, non pas a cause de Safari mais parce que `API_ORIGINES_AUTORISEES` ne
+  liste que le 3000 -- le navigateur refusait chaque reponse de l'API. Diagnostic
+  fait en lisant les requetes echouees. Et mon premier test de la carte attendait
+  des stations sans cliquer « Ma position » : **le site avait raison**, la carte ne
+  geolocalise pas toute seule, c'est delibere.
+  **WebGL repond dans WebKit** : la carte s'y dessine, elle ne tombe pas sur son
+  repli. Note dans le rapport du test plutot qu'affirme.
+  **Et un hook a rattrape une betise** : mon `git add -A` a ramasse les 5 Mo de
+  WebKit tombes dans le depot. `check-added-large-files` a arrete le commit ;
+  `.cache/` est desormais ignore.
+  **Reste sur iOS** : les deux gestes que seul un doigt peut juger -- glisser la
+  carte, tirer la feuille au pouce.
 
 - **2026-12-02 (iPhone) — « Ma position » marche sur l'iPhone de Baptiste.**
   C'est la seule verification que personne d'autre ne pouvait faire, ouverte depuis
