@@ -171,11 +171,31 @@ jobs:
           # systemd sur le VPS, la planification de GitHub n'ayant jamais tenu un
           # seul de ses rendez-vous (mesure du 02/12). Le fichier est donc installe
           # a chaque deploiement, et reste a jour avec le depot.
-          scp compose.prod.yaml infra/scripts/sur-le-vps.sh infra/scripts/preparer-le-vps.sh \
-            infra/scripts/sauvegarder.sh \
-            deploiement-carburant:/opt/carburant/
-          scp infra/caddy/Caddyfile deploiement-carburant:/opt/carburant/infra/caddy/Caddyfile
-          ssh deploiement-carburant 'chmod +x /opt/carburant/*.sh'
+          # **On depose a cote, puis on renomme.** `scp` tronque et reecrit le
+          # fichier **sur place** : un processus qui l'execute a ce moment-la lit la
+          # suite du nouveau contenu a son ancienne position et part en morceaux.
+          #
+          # Ce n'est pas theorique. Le 02/12/2026 a 17 h 25, un deploiement a
+          # remplace `sauvegarder.sh` pendant que la minuterie systemd l'executait :
+          # le dump etait ecrit, la rotation faite, puis le script est mort sur
+          # « line 505: ce: command not found » -- un fragment de ligne du nouveau
+          # fichier -- et systemd a compte la sauvegarde pour un echec. Un symptome
+          # incomprehensible pour une cause banale.
+          #
+          # `mv` sur le meme systeme de fichiers est atomique : le processus en cours
+          # garde son ancien inode jusqu'au bout, et le suivant prend le nouveau.
+          scp compose.prod.yaml deploiement-carburant:/opt/carburant/compose.prod.yaml.neuf
+          scp infra/scripts/sur-le-vps.sh deploiement-carburant:/opt/carburant/sur-le-vps.sh.neuf
+          scp infra/scripts/preparer-le-vps.sh deploiement-carburant:/opt/carburant/preparer-le-vps.sh.neuf
+          scp infra/scripts/sauvegarder.sh deploiement-carburant:/opt/carburant/sauvegarder.sh.neuf
+          scp infra/caddy/Caddyfile deploiement-carburant:/opt/carburant/infra/caddy/Caddyfile.neuf
+          ssh deploiement-carburant 'set -eu
+            cd /opt/carburant
+            for f in compose.prod.yaml sur-le-vps.sh preparer-le-vps.sh sauvegarder.sh; do
+              mv -f "$f.neuf" "$f"
+            done
+            mv -f infra/caddy/Caddyfile.neuf infra/caddy/Caddyfile
+            chmod +x /opt/carburant/*.sh'
 
       - name: Preparer le VPS
         # Docker, pare-feu de l'instance, swap si la machine est petite, et le .env
