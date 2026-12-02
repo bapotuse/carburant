@@ -98,3 +98,26 @@ décision ou un accès.
   chiffre. À sourcer (ADEME, ou constructeurs) avant d'afficher un ratio sur la page
   « empreinte carbone » du Jalon 5, qui en aura besoin pour comparer à distance égale
   plutôt qu'à volume égal.
+
+### Fragilités d'outillage observées le 02/12/2026
+
+Aucune n'est un défaut du projet, et toutes les trois coûtent du temps à
+re-diagnostiquer. Notées avec leur mesure pour que la prochaine occurrence soit
+reconnue en une minute.
+
+- **La construction arm64 des images sort parfois en 132 (SIGILL).** Vue une fois
+  sur neuf déploiements : `pnpm build` du conteneur `web`, sous l'émulation QEMU de
+  `docker/setup-qemu-action`. Le JIT de Node tombe sur une instruction qu'il ne sait
+  pas émuler. Une relance passe. **Remède durable si cela devient fréquent** :
+  construire l'arm64 nativement sur un runner `ubuntu-24.04-arm`, gratuit pour un
+  dépôt public comme celui-ci, plus rapide, et sans émulation. Pas fait : une
+  occurrence ne justifie pas de réécrire la matrice.
+- **La connexion à GHCR a répondu 401 une fois.** Trois déploiements de suite ont
+  échoué à 16 h 57, 17 h 00 et 17 h 11 sur « login attempt to https://ghcr.io/v2/
+  failed with status: 401 Unauthorized », après une vingtaine de poussées d'images
+  multi-architecture dans l'heure. La relance suivante est passée sans rien changer.
+  La concurrence du workflow sérialise déjà les déploiements : la cause est en amont.
+- **`?head_sha=` n'est pas servi par le proxy de cette session.** `gh api
+  'repos/…/actions/runs?head_sha=…'` renvoie une liste **vide** au lieu d'une erreur,
+  ce qui m'a fait croire pendant dix minutes qu'aucun workflow ne s'était déclenché
+  sur cinq commits. Lister sans filtre et lire les `head_sha` fonctionne.
