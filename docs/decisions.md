@@ -278,3 +278,31 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
   perdue : c'est l'agregat du jour courant, et donc les anecdotes du jour, qui
   manquaient pendant au plus une heure chaque nuit. La premiere redaction de cette
   ligne parlait d'une perte definitive ; c'etait faux.
+
+## 2026-12-02 — ce que l'incident du disque plein a tranche
+
+- **Le script de sauvegarde passe par l'entree standard**, `ssh … sudo bash -s --`,
+  au lieu d'etre copie par `scp`. A 100 % de disque, `scp` echoue -- et avait d'abord
+  ecrit un fichier **tronque** que bash a execute jusqu'a l'erreur de syntaxe. Un
+  outil de depannage qui a besoin de place pour s'installer ne depanne pas un disque
+  plein. Il ne laisse plus rien sur le VPS non plus.
+- **On ne source pas un `.env`.** `set -a && . .env` s'arretait sur
+  `ETL_USER_AGENT=carburant/0.1 (+https://...)` -- parentheses non protegees -- en
+  laissant `set -a` actif et la moitie des variables absentes. On lit les deux cles
+  necessaires. C'est aussi plus sur : sourcer un fichier de configuration, c'est
+  executer ce qu'il contient.
+- **Rotation 2 quotidiennes + 1 hebdomadaire**, troisieme valeur apres 7+4 puis 4+2.
+  Mesure : dump a 505 Mo, 3,8 Go libres. 4+2 accumulerait 3,0 Go et n'en laisserait
+  que 0,8, la marge qui vient de ne pas suffire. Alternative ecartee : garder
+  davantage d'historique et accepter un second remplissage.
+- **La restauration a blanc est partielle, et le dit.** Restaurer 8,5 Go demande
+  8,5 Go libres. Elle restaure le schema en entier -- sinon ni PostGIS ni les index
+  n'existent -- puis les donnees de six tables, **en deux passes** : `pg_restore
+  --data-only` charge dans l'ordre de l'archive et non des dependances.
+  `--disable-triggers` l'aurait evite en exigeant les droits de superutilisateur.
+- **Un essai qui ne verifie pas son resultat ne vaut rien** : la restauration exige
+  desormais au moins mille stations. Le premier passage restaurait le schema, zero
+  ligne, et se declarait content.
+- **La surveillance regarde l'age de la derniere collecte.** Pendant tout l'incident
+  le site a repondu et la sonde est restee verte : une base qui ne peut plus ecrire
+  se voit d'abord a un age de collecte qui grimpe.
