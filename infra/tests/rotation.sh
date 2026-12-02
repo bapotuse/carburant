@@ -130,4 +130,31 @@ rotation_des_dumps
 echo "  rotation sur repertoire vide : correct"
 
 echo
+echo "== 5. le script doit survivre a son arrivee par l'entree standard"
+# **Le defaut de 16 h 50, le 02/12.** Le workflow envoie le script par l'entree
+# standard (`ssh vps "sudo bash -s -- sauvegarder" < ce-fichier`) : bash ne pose
+# alors pas `BASH_SOURCE`, et le garde « sourcable » ecrit une heure plus tot le
+# lisait sous `set -u`. La sauvegarde est morte sur « BASH_SOURCE[0]: unbound
+# variable » avant d'avoir rien fait -- et seule une vraie execution pouvait le
+# montrer : le script se comporte correctement quand on le lance par son chemin.
+#
+# On rejoue donc ce mode d'invocation. Hors du VPS, le script echoue ensuite sur
+# `cd /opt/carburant`, ce qui est **la bonne reponse** : cela prouve qu'il a pris
+# le chemin d'execution. Ce que le test refuse, c'est de mourir avant.
+sortie=$(bash -s -- action-inconnue < "$ICI/../scripts/sauvegarder.sh" 2>&1 || true)
+if grep -q 'unbound variable' <<< "$sortie"; then
+  echo "  ECHEC : le script meurt sur une variable non definie quand il arrive par stdin" >&2
+  echo "$sortie" | sed 's/^/    /' >&2
+  exit 1
+fi
+# Preuve positive qu'il est bien alle jusqu'au chemin d'execution, et n'a pas
+# simplement rendu la main en se croyant source.
+if ! grep -q '/opt/carburant' <<< "$sortie"; then
+  echo "  ECHEC : le script n'a pas pris le chemin d'execution." >&2
+  echo "$sortie" | sed 's/^/    /' >&2
+  exit 1
+fi
+echo "  arrive par stdin, il prend le chemin d'execution : correct"
+
+echo
 echo "TOUT EST VERT"

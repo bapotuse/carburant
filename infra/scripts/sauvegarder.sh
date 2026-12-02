@@ -63,9 +63,29 @@ marge_restauration_mo() {
 # d'annoncer « attendu 2 et 2 » apres le passage a 7+4. Un test qui recopie ce
 # qu'il surveille ne surveille rien.
 #
-# Tout ce qui touche a l'hote est donc derriere ce garde, et le dispatch en bas
-# aussi : `. sauvegarder.sh` ne change pas de repertoire et n'appelle pas Docker.
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+# **Trois facons d'arriver ici, et la premiere compte le plus.**
+#
+#   1. Par l'entree standard : `ssh vps "sudo bash -s -- sauvegarder" < ce-fichier`,
+#      ce que fait le workflow depuis le 02/12 -- un nettoyage qui ne peut pas
+#      s'installer parce que le disque est plein ne sert a rien. Dans ce cas bash
+#      **ne pose pas** `BASH_SOURCE`, et `$0` vaut « bash ».
+#   2. Execute normalement : `bash sauvegarder.sh action`. `BASH_SOURCE[0]` et `$0`
+#      sont tous deux le chemin du fichier.
+#   3. Source par les tests : `BASH_SOURCE[0]` est le chemin, `$0` celui de
+#      l'appelant.
+#
+# Donc « source » veut dire : `BASH_SOURCE[0]` est pose **et** differe de `$0`.
+# Tester la seule egalite ne marche pas, et c'est l'erreur commise : sous `set -u`,
+# lire `BASH_SOURCE[0]` quand il n'existe pas tue le script. La sauvegarde du
+# 02/12 16 h 50 est morte sur « BASH_SOURCE[0]: unbound variable », et le cas 5 de
+# `infra/tests/rotation.sh` existe pour que cela ne se reproduise pas.
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; then
+  SOURCE_POUR_TEST=1
+else
+  SOURCE_POUR_TEST=0
+fi
+
+if [ "$SOURCE_POUR_TEST" = 0 ]; then
   cd "$RACINE"
 fi
 compose() { docker compose -f compose.prod.yaml "$@"; }
@@ -89,7 +109,7 @@ lire_cle() {
   valeur="${valeur#\'}"
   printf '%s' "${valeur:-$defaut}"
 }
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+if [ "$SOURCE_POUR_TEST" = 0 ]; then
   UTILISATEUR=$(lire_cle POSTGRES_USER carburant)
   BASE=$(lire_cle POSTGRES_DB carburant)
 fi
@@ -447,7 +467,7 @@ restaurer_a_blanc() {
 }
 
 # Sourcé par les tests : on ne lance rien.
-if [ "${BASH_SOURCE[0]}" != "${0}" ]; then
+if [ "$SOURCE_POUR_TEST" = 1 ]; then
   return 0
 fi
 
