@@ -26,57 +26,58 @@ réintroduira à la prochaine exécution.
 
 ---
 
-## 1 bis. Ce que le disque permet, et ce qu'il ne permet pas
+## 1 bis. Ce que le disque permet
 
-**Mesuré le 02/12/2026** (action `mesurer` du workflow **Sauvegarde**) :
+**Mesuré le 02/12/2026**, après que Baptiste a porté le volume de 50 à 200 Go
+dans la console Oracle Cloud :
 
 ```
-sda                  50G
+sda                 200G
 ├─sda1              100M vfat        /boot/efi
 ├─sda2                2G xfs         /boot
-└─sda3             44.5G LVM2_member
-  ├─ocivolume-root 29.5G xfs         /            → 27 Go utilisés, 3,3 libres (90 %)
-  └─ocivolume-oled   15G xfs         /var/oled    → 388 Mo utilisés (3 %)
+└─sda3            197.9G LVM2_member
+  ├─ocivolume-root 182.9G xfs        /            → 27 Go utilisés, 156 libres (15 %)
+  └─ocivolume-oled    15G xfs        /var/oled    → 388 Mo utilisés (3 %)
 ```
 
-La base occupe 8,5 Go et Docker 12. Une restauration complète demande autant de
-place que la base elle-même : **elle ne tient pas**. La tentative a échoué sur
-« No space left on device » au milieu des partitions de 2019.
+**Une restauration complète tient donc largement** : la base occupe 8,5 Go et il
+en reste 156 de libres. C'est l'inverse de la situation de la veille, et cela a
+fait tomber trois contraintes qui n'étaient pas des choix :
 
-Deux choses que cette mesure a apprises :
+| | avant (30 Go, 3,3 libres) | maintenant (183 Go, 156 libres) |
+|---|---|---|
+| Rotation | 2 quotidiennes + 1 hebdomadaire | **7 + 4**, les chiffres de la spec |
+| Essai de restauration | le schéma, puis 6 tables | **toute la base** |
+| Refus de restaurer | sous 2,5 Go (chiffre fixe, et faux) | **sous la taille de la base + 20 %** |
 
-- **Le disque fait 50 Go, pas 30.** Le volume logique monté sur `/` n'en prend que
-  29,5 ; `/var/oled` — le volume de diagnostic de l'image Oracle Linux — en
-  immobilise **15 pour 388 Mo utilisés**. Il est en XFS, qui **ne se réduit pas** :
-  le récupérer veut dire supprimer le volume, pas le rétrécir.
-- **Oracle offre 200 Go, boot et block confondus** ([documentation Always Free,
-  consultée le 02/12/2026](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)) :
-  « 200 GB total of combined boot volume and block volume Always Free Block Volume
-  storage in the home region ». Agrandir ce disque **ne coûte rien**, à condition
-  qu'aucun autre volume du compte ne consomme déjà ces 200 Go.
+Deux choses apprises au passage, qui resserviront :
 
-Conséquences, à connaître avant d'en avoir besoin :
-
-- **L'essai automatique ne restaure qu'une partie** — le schéma en entier, puis les
-  données de `dim_station`, `agregat_prix_jour` et `meta.execution_etl`. Il prouve
-  que le dump se relit et que PostGIS suit. Il ne prouve pas qu'une restauration
-  complète passerait.
-- **Pour une vraie restauration complète**, il faut d'abord faire de la place :
-  agrandir le volume dans la console Oracle Cloud puis lancer `sudo
-  /usr/libexec/oci-growfs` sur le VPS, ou restaurer sur une autre machine. La
-  section 3 suppose cette place disponible.
-- **Ou bien** ne pas restaurer du tout et reconstruire depuis les archives
-  publiques (section 4) : trois heures vingt, et aucune place supplémentaire
-  nécessaire puisque la base est remplie au fur et à mesure.
+- **Le disque faisait 50 Go et non 30**, et 3,4 Gio n'étaient même pas
+  partitionnés. Seul `parted … print free` le montrait : ni `df`, ni `lsblk`, ni
+  `vgs` ne voient la place située au-delà de la dernière partition.
+- **Agrandir le volume dans la console ne suffit pas.** La console change la taille
+  du disque ; la partition, le groupe LVM et le système de fichiers gardent la
+  leur, et `df` affiche exactement la même chose qu'avant. Il faut ensuite lancer
+  l'action **`agrandir`** du workflow *Sauvegarde* (elle appelle `oci-growfs`, qui
+  ne fait que grandir). Chez nous : 30 Go → 183 Go en une seconde, sans redémarrage
+  et sans coupure du site.
+  `/var/oled` — le volume de diagnostic de l'image Oracle Linux — immobilise
+  toujours 15 Go pour 388 Mo utilisés. On le laisse : il est en XFS, qui ne se
+  réduit pas, et la place ne manque plus.
 
 ## 2. Vérifier qu'une sauvegarde existe et se relit
 
 Depuis GitHub, sans ouvrir de terminal : onglet **Actions** → **Sauvegarde** → **Run
 workflow** → action **`restaurer-a-blanc`**.
 
-Cela rejoue la dernière sauvegarde **dans une base temporaire**, jamais dans la base
-de production, compte ce qu'on y retrouve, interroge PostGIS autour du Prado, puis
-supprime la base temporaire. Le journal du workflow montre les comptes.
+Cela rejoue **l'intégralité** de la dernière sauvegarde dans une base temporaire —
+jamais dans la base de production —, compte ce qu'on y retrouve, interroge PostGIS
+autour du Prado, puis supprime la base temporaire. Le journal du workflow montre
+les comptes et la durée.
+
+Comptez du temps : ce sont 64 millions de lignes, 243 partitions et tous leurs
+index à reconstruire, sur un processeur partagé. La durée réelle est notée dans
+`docs/avancement.md` à chaque exécution.
 
 C'est ce qu'il faut lancer **avant** toute migration risquée, et de temps en temps
 sans raison : une sauvegarde qu'on n'a jamais restaurée n'est pas une sauvegarde,
@@ -87,9 +88,10 @@ c'est un fichier.
 ## 3. Restaurer pour de vrai
 
 > **Opération destructive.** Elle remplace la base de production. Elle demande un
-> accès ssh au VPS, dix minutes, et **autant de place libre que la base occupe** —
-> voir la section 1 bis : ce n'est pas le cas aujourd'hui. Faites la section 2
-> d'abord.
+> accès ssh au VPS et **autant de place libre que la base occupe** — depuis
+> l'agrandissement du volume, c'est le cas avec une large marge (section 1 bis).
+> Faites quand même la section 2 d'abord : restaurer depuis une sauvegarde qu'on
+> n'a jamais relue, c'est découvrir son état au pire moment.
 
 ### 3.1 Se connecter et regarder ce qu'on a
 
