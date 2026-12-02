@@ -40,7 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     # 45 et non 90 : un dump prend trois minutes. Au-dela, quelque chose est bloque,
     # et c'est arrive -- une verification qui attendait une entree standard muette.
-    timeout-minutes: 45
+    # 45 minutes suffisaient quand l'essai de restauration ne rejouait que six
+    # tables. Depuis le 02/12 il restaure la base entiere -- 64 millions de lignes,
+    # 243 partitions et tous leurs index -- sur un Ampere a CPU partage. La duree
+    # reelle est mesuree a la premiere execution ; ce plafond est la pour arreter
+    # une execution bloquee, pas pour cadencer celle qui travaille.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
 

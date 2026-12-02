@@ -21,39 +21,53 @@ set -euo pipefail
 RACINE=/opt/carburant
 DEPOT=/var/sauvegardes/carburant
 
-# **4 et 2, et non les 7 et 4 de la spec.** Mesure du 01/12/2026 sur le VPS : le
-# disque fait 30 Go, il en reste 5,0 libres -- la base en occupe 8,5 a elle seule --
-# et un dump pese 507 Mo. La rotation prevue demanderait 5,6 Go : elle ne tient pas.
-# Celle-ci en demande 3,0 et laisse 2 Go de marge.
+# **7 et 4, enfin : les chiffres de la spec.** Ils avaient ete rabotes deux fois,
+# et jamais par choix -- a 4+2 le 01/12 parce que le disque de 30 Go n'en laissait
+# que 5,0 libres, puis a 2+1 le 02/12 apres l'avoir rempli a 100 %. Baptiste a
+# agrandi le volume a 200 Go le 02/12 : `/` fait 183 Go et en laisse 157. La
+# rotation de la spec demande 11 dumps a 505 Mo, soit **5,6 Go** -- 3,5 % du disque.
 #
-# Ce n'est pas grave, et c'est la partie interessante : **ces donnees sont
-# reproductibles**. `etl backfill` reconstruit les vingt ans depuis les archives
-# publiques en 3 h 20. La sauvegarde epargne ces 3 h 20 ; elle n'est pas la seule
-# copie de quoi que ce soit. Une copie hors du VPS reste a decider avec Baptiste.
-# **2 et 1, et non 4 et 2.** Seconde correction, apres l'incident du 02/12/2026 :
-# le disque est monte a 100 %. Avec 3,8 Go libres et un dump a 505 Mo, une rotation
-# 4+2 accumulerait 3,0 Go et n'en laisserait que 0,8 -- c'est-a-dire exactement la
-# marge qui n'a pas suffi. 2+1 occupe 1,5 Go et en laisse 2,3.
-#
-# C'est peu d'historique, et c'est assume : ces donnees se reconstruisent depuis les
-# archives publiques en 3 h 20. Le vrai remede est la copie **hors du VPS**, qui
-# attend une decision de Baptiste -- la seule chose qui fera remonter ces chiffres.
-QUOTIDIENNES=2
-HEBDOMADAIRES=1
+# L'historique court restait assume parce que ces donnees sont **reproductibles**
+# (`etl backfill` reconstruit les vingt ans en 3 h 20). Il n'y a plus de raison de
+# s'en contenter : une semaine de sauvegardes quotidiennes et un mois d'hebdomadaires
+# couvrent un defaut qu'on ne remarque pas le jour meme -- ce qui est le cas le plus
+# courant, et celui que 2+1 ne couvrait pas.
+QUOTIDIENNES=7
+HEBDOMADAIRES=4
 
 # En dessous, on ne sauvegarde pas : un disque plein arrete Postgres, et une
 # sauvegarde qui met la production a terre est pire que pas de sauvegarde.
 #
 # **1500 Mo etait trop bas, c'est 2000.** Le 02/12/2026 le disque est passe a 100 % :
 # la sauvegarde s'etait arretee a temps, mais la restauration a blanc, elle, a rempli
-# les 3,5 Go restants. Le garde-fou ne protege que ce qu'il surveille.
+# les 3,5 Go restants. Le garde-fou ne protege que ce qu'il surveille. Le seuil est
+# garde tel quel apres l'agrandissement : il ne coute rien, et un disque de 183 Go
+# peut se remplir aussi, plus lentement.
 MARGE_MINIMALE_MO=2000
 
-# La restauration a blanc, elle, demande bien plus : le schema complet plus trois
-# tables. Mesure faite a 3,5 Go libres, qui n'ont pas suffi.
-MARGE_RESTAURATION_MO=2500
+# La restauration, elle, demande **autant de place que la base**. Un chiffre fixe
+# s'est trompe deux fois : 2500 Mo autorisait une restauration qui en demandait
+# 8 500, et le meme 2500 serait devenu derisoire sur un disque de 183 Go. On lit donc
+# la taille reelle de la base et on exige 20 % de plus -- la seule formulation qui
+# reste juste quand la base grossit ou que le disque change.
+marge_restauration_mo() {
+  local base_mo
+  base_mo=$(compose exec -T db psql -U "$UTILISATEUR" -d "$BASE" -tAc \
+    "SELECT (pg_database_size('$BASE') / 1048576)::bigint" | tr -d '\r')
+  echo $(( ${base_mo:-8500} * 12 / 10 ))
+}
 
-cd "$RACINE"
+# **Sourcable sans rien faire.** `infra/tests/rotation.sh` charge ce fichier pour
+# eprouver la vraie `rotation_des_dumps` avec les vraies constantes. Il recopiait
+# auparavant les deux, et passait donc quoi que fasse ce script -- il a continue
+# d'annoncer « attendu 2 et 2 » apres le passage a 7+4. Un test qui recopie ce
+# qu'il surveille ne surveille rien.
+#
+# Tout ce qui touche a l'hote est donc derriere ce garde, et le dispatch en bas
+# aussi : `. sauvegarder.sh` ne change pas de repertoire et n'appelle pas Docker.
+if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+  cd "$RACINE"
+fi
 compose() { docker compose -f compose.prod.yaml "$@"; }
 titre() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 
@@ -75,8 +89,10 @@ lire_cle() {
   valeur="${valeur#\'}"
   printf '%s' "${valeur:-$defaut}"
 }
-UTILISATEUR=$(lire_cle POSTGRES_USER carburant)
-BASE=$(lire_cle POSTGRES_DB carburant)
+if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+  UTILISATEUR=$(lire_cle POSTGRES_USER carburant)
+  BASE=$(lire_cle POSTGRES_DB carburant)
+fi
 
 place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
 
@@ -321,44 +337,24 @@ sauvegarder() {
   df -h "$DEPOT"
 }
 
-# Les tables dont l'essai restaure les **donnees**. Pas toute la base, et c'est la
-# place qui decide : restaurer 8,5 Go demande 8,5 Go libres, le disque en a 3,5.
-# Essaye quand meme le 02/12/2026 -- « No space left on device » au milieu des
-# partitions de 2019.
+# **Ce que ce decoupage a appris, et pourquoi il n'existe plus.**
 #
-# Celles-ci tiennent dans quelques centaines de megaoctets et prouvent ce qu'on veut
-# prouver : que le dump se relit, que ses donnees arrivent entieres, et que PostGIS
-# et les index suivent -- le schema, lui, est restaure en entier.
+# Pendant une journee, l'essai ne restaurait que six tables : la base entiere --
+# 8,5 Go -- ne tenait pas dans les 3,5 Go qui restaient sur un disque de 30. Le
+# volume est passe a 200 Go le 02/12 et l'essai rejoue desormais tout. Les trois
+# pieges rencontres en chemin valent d'etre gardes, parce qu'ils se reposeront a
+# quiconque voudra restaurer une partie d'un dump :
 #
-# Ce que cet essai **ne prouve pas** : qu'une restauration complete tiendrait sur ce
-# disque. Elle ne tiendrait pas. `docs/restauration.md` le dit et dit quoi faire.
-# **Des noms de table, pas des noms qualifies.** `pg_restore --table` filtre sur le
-# nom seul : `marts.dim_station` ne correspond a rien, et le premier essai a
-# restaure le schema avec ses 243 partitions et **zero ligne** -- en cinq secondes,
-# ce qui aurait du mettre la puce a l'oreille. Le schema se filtre avec `--schema`,
-# dont on se passe ici : ces trois noms sont uniques dans la base.
-#
-# `dim_carburant` n'est pas decorative : `agregat_prix_jour` la reference, et sans
-# elle la restauration echoue sur « violates foreign key constraint ». Ce qui est
-# en soi une bonne nouvelle -- les contraintes ont bien ete restaurees -- mais il
-# faut lui donner de quoi les satisfaire. Les deux tables de reference qui suivent
-# en dependent aussi, et ce sont celles derriere `/empreinte` et
-# `/comprendre-le-prix` : les restaurer prouve un peu plus pour quelques kilooctets.
-# **Deux passes, et c'est l'ordre qui l'impose.** `pg_restore --data-only` charge
-# dans l'ordre de l'archive, pas dans l'ordre des dependances : `agregat_prix_jour`
-# y precede `dim_carburant`, et la cle etrangere echoue meme quand les deux tables
-# sont demandees. `--disable-triggers` reglerait le probleme en exigeant les droits
-# de superutilisateur ; deux invocations ne demandent rien.
-TABLES_REFERENCE=(
-  --table dim_carburant
-  --table dim_station
-  --table execution_etl
-)
-TABLES_DEPENDANTES=(
-  --table agregat_prix_jour
-  --table ref_facteur_emission
-  --table ref_composition_prix
-)
+# 1. **`pg_restore --table` filtre sur le nom seul.** `marts.dim_station` ne
+#    correspond a rien : le premier essai a restaure le schema avec ses 243
+#    partitions et **zero ligne**, en cinq secondes, et s'est declare content. Le
+#    schema se filtre separement, avec `--schema`.
+# 2. **`--data-only` charge dans l'ordre de l'archive, pas des dependances.**
+#    `agregat_prix_jour` y precede `dim_carburant` qu'elle reference : la cle
+#    etrangere echoue meme quand les deux tables sont demandees ensemble. Il fallait
+#    deux invocations -- ou `--disable-triggers`, qui exige d'etre superutilisateur.
+# 3. **Un essai qui ne compte pas ses lignes ne prouve rien.** D'ou le refus
+#    au-dessous de mille stations, qui est reste.
 
 restaurer_a_blanc() {
   local derniere temporaire
@@ -370,13 +366,15 @@ restaurer_a_blanc() {
   temporaire="essai_restauration_$(date -u +%s)"
 
   titre "Restauration a blanc de $(basename "$derniere")"
-  local libre
+  local libre exige
   libre=$(place_libre_mo /)
-  echo "libre : ${libre} Mo"
-  if [ "$libre" -lt "$MARGE_RESTAURATION_MO" ]; then
-    echo "moins de ${MARGE_RESTAURATION_MO} Mo libres : on ne restaure pas." >&2
+  exige=$(marge_restauration_mo)
+  echo "libre : ${libre} Mo ; exige : ${exige} Mo (taille de la base + 20 %)"
+  if [ "$libre" -lt "$exige" ]; then
+    echo "moins de ${exige} Mo libres : on ne restaure pas." >&2
     echo "Une restauration qui remplit le disque arrete Postgres, et c'est arrive" >&2
-    echo "le 02/12/2026. Faire de la place d'abord : \`nettoyer\`." >&2
+    echo "le 02/12/2026. Faire de la place d'abord : \`nettoyer\`, ou agrandir le" >&2
+    echo "volume dans la console Oracle puis lancer \`agrandir\`." >&2
     exit 1
   fi
   # Une base **temporaire**, jamais la base de production : une restauration qui
@@ -395,16 +393,23 @@ restaurer_a_blanc() {
   # « parallel restore from standard input is not supported » -- et le dump est sur
   # l'hote, pas dans le conteneur.
   #
-  # Le schema en entier d'abord : sans lui, ni PostGIS ni les index n'existent, et
-  # la verification finale ne prouverait rien.
+  # **Tout, en une seule passe.** C'est la troisieme version de ce pas, et la
+  # premiere qui prouve ce qu'elle est censee prouver.
+  #
+  # La deuxieme restaurait le schema puis les donnees de six tables, parce que la
+  # base entiere -- 8,5 Go -- ne tenait pas dans les 3,5 Go qui restaient. Elle
+  # montrait que le dump se relisait ; elle ne montrait pas qu'une restauration
+  # complete passerait, et la procedure le disait noir sur blanc. Depuis
+  # l'agrandissement du volume a 200 Go, `/` en laisse 157 : le decoupage en tables
+  # n'a plus de raison d'etre, et c'est **l'integralite** de la sauvegarde qui est
+  # rejouee -- les 64 millions de changements de prix, leurs 243 partitions et tous
+  # les index.
+  #
+  # Du meme coup disparaissent les deux contournements que le decoupage imposait :
+  # l'ordre des cles etrangeres en deux invocations, et `--table`, qui ne sait pas
+  # qualifier un schema et aurait pris une table homonyme dans un autre.
   compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
-    --schema-only < "$derniere"
-  # Puis les donnees : les tables referencees d'abord, celles qui les referencent
-  # ensuite.
-  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
-    --data-only "${TABLES_REFERENCE[@]}" < "$derniere"
-  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
-    --data-only "${TABLES_DEPENDANTES[@]}" < "$derniere"
+    < "$derniere"
   fin=$(date +%s)
   echo "restauree en $((fin - debut)) s"
   echo "place libre apres : $(place_libre_mo /) Mo"
@@ -440,6 +445,11 @@ restaurer_a_blanc() {
       FROM marts.dim_station
      WHERE ST_DWithin(geom, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
 }
+
+# Sourcé par les tests : on ne lance rien.
+if [ "${BASH_SOURCE[0]}" != "${0}" ]; then
+  return 0
+fi
 
 case "${1:-sauvegarder}" in
   nettoyer) nettoyer ;;
