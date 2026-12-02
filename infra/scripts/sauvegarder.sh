@@ -184,6 +184,19 @@ mesurer() {
   echo "base : $(compose exec -T db psql -U "$UTILISATEUR" -d "$BASE" -tAc \
     "select pg_size_pretty(pg_database_size('$BASE'))")"
 
+  titre "Qui occupe la place"
+  # `df` dit combien il reste, jamais a cause de quoi. Sans cette liste, l'incident
+  # du 02/12 s'est diagnostique trois fois a cote. On regarde aussi les autres
+  # systemes de fichiers : l'image Oracle Linux pose un volume `/var/oled` de 15 Go
+  # pour ses diagnostics, qui est pris sur le meme disque de 50 Go et qu'on oublie
+  # en ne lisant que la ligne de `/`.
+  df -h -x tmpfs -x devtmpfs 2>/dev/null || true
+  echo
+  du -shx /var/lib/docker "$DEPOT" "$RACINE" /var/log /var/oled 2>/dev/null \
+    | sort -rh || true
+  echo
+  ls -lh "$DEPOT" 2>/dev/null || echo "aucune sauvegarde"
+
   titre "Ce que pese un dump"
   # Ecrit dans le vide : on mesure sans avoir besoin de la place pour le garder.
   local debut fin octets
