@@ -135,7 +135,7 @@ cd /opt/carburant && sudo docker compose -f compose.prod.yaml exec -T db \
     UNION ALL SELECT 'agregats', count(*) FROM marts.agregat_prix_jour
     UNION ALL SELECT 'executions', count(*) FROM meta.execution_etl;
     SELECT count(*) AS autour_du_prado FROM marts.dim_station
-     WHERE ST_DWithin(geo, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
+     WHERE ST_DWithin(geom, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
 ```
 
 Attendu : de l'ordre de **9 800 stations**, des millions d'agrégats, et une

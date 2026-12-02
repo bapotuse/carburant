@@ -263,10 +263,15 @@ sauvegarder() {
 #
 # Ce que cet essai **ne prouve pas** : qu'une restauration complete tiendrait sur ce
 # disque. Elle ne tiendrait pas. `docs/restauration.md` le dit et dit quoi faire.
+# **Des noms de table, pas des noms qualifies.** `pg_restore --table` filtre sur le
+# nom seul : `marts.dim_station` ne correspond a rien, et le premier essai a
+# restaure le schema avec ses 243 partitions et **zero ligne** -- en cinq secondes,
+# ce qui aurait du mettre la puce a l'oreille. Le schema se filtre avec `--schema`,
+# dont on se passe ici : ces trois noms sont uniques dans la base.
 TABLES_D_ESSAI=(
-  --table 'marts.dim_station'
-  --table 'marts.agregat_prix_jour'
-  --table 'meta.execution_etl'
+  --table dim_station
+  --table agregat_prix_jour
+  --table execution_etl
 )
 
 restaurer_a_blanc() {
@@ -316,6 +321,17 @@ restaurer_a_blanc() {
   echo "place libre apres : $(place_libre_mo /) Mo"
 
   titre "Ce qu'on retrouve"
+  # **On exige des lignes.** Le premier essai a restaure le schema et rien d'autre,
+  # et s'est declare content : un essai de restauration qui ne verifie pas qu'il a
+  # restaure quelque chose ne vaut pas mieux que pas d'essai.
+  local stations
+  stations=$(compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -tAc \
+    "SELECT count(*) FROM marts.dim_station" | tr -d '\r')
+  if [ "${stations:-0}" -lt 1000 ]; then
+    echo "seulement ${stations:-0} stations restaurees : la sauvegarde est suspecte." >&2
+    exit 1
+  fi
+
   compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
     SELECT 'stations' AS objet, count(*)::text AS valeur FROM marts.dim_station
     UNION ALL SELECT 'agregats', count(*)::text FROM marts.agregat_prix_jour
@@ -326,10 +342,12 @@ restaurer_a_blanc() {
 
   # Une base restauree doit aussi **repondre** : un comptage ne prouve pas que les
   # index et PostGIS ont suivi.
+  # `geom`, pas `geo` : le premier essai a sorti « column "geo" does not exist », et
+  # la procedure ecrite donnait la meme requete fausse a Baptiste.
   compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
     SELECT count(*) AS stations_autour_du_prado
       FROM marts.dim_station
-     WHERE ST_DWithin(geo, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
+     WHERE ST_DWithin(geom, ST_MakePoint(5.3846, 43.2726)::geography, 10000);"
 }
 
 case "${1:-sauvegarder}" in
