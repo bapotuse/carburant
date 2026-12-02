@@ -213,6 +213,11 @@ mesurer() {
   vgs 2>/dev/null || echo "pas de LVM"
   echo
   lvs 2>/dev/null || true
+  echo
+  # La place non partitionnee ne se voit nulle part ailleurs : ni dans `df`, ni dans
+  # `lsblk`, ni dans `vgs`. Si le disque est plus grand que la somme des partitions,
+  # `agrandir` la recupere sans que personne n'ait rien a payer.
+  parted -s /dev/sda unit GiB print free 2>/dev/null || true
 
   titre "La place"
   df -hT / "$DEPOT" 2>/dev/null || df -hT /
