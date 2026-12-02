@@ -230,7 +230,10 @@ restaurer_a_blanc() {
   # ecrase ce qu'elle est censee proteger est le scenario qu'on veut eviter.
   compose exec -T db psql -U "$UTILISATEUR" -d postgres -c "CREATE DATABASE $temporaire;"
   # shellcheck disable=SC2064
-  trap "compose exec -T db psql -U '$UTILISATEUR' -d postgres -c 'DROP DATABASE IF EXISTS $temporaire;' || true" EXIT
+  # `WITH (FORCE)` : une restauration interrompue laisse parfois une connexion
+  # ouverte, et un `DROP DATABASE` ordinaire echoue alors en silence -- la base
+  # d'essai reste, avec ses gigaoctets, sur un disque deja juste.
+  trap "compose exec -T db psql -U '$UTILISATEUR' -d postgres -c 'DROP DATABASE IF EXISTS $temporaire WITH (FORCE);' || true" EXIT
 
   echo "place libre avant : $(place_libre_mo /) Mo"
   local debut fin
