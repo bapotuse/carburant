@@ -369,6 +369,40 @@ Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le documen
 
 ## Journal
 
+- **2026-12-02 (suite) — Le disque du VPS est monte a 100 %, et c'est ma restauration
+  a blanc qui l'a rempli.**
+  Elle recreait la base entiere : **8,5 Go sur un disque qui en avait 3,5 de
+  libres**. Erreur de conception, pas d'execution -- restaurer une base demande
+  autant de place que la base.
+  **A 100 %, tout le reste ment.** `scp` ne pouvait plus ecrire 10 Ko, et avait
+  ecrit au passage precedent un script **tronque** que bash a execute jusqu'a
+  l'erreur de syntaxe ; `docker exec` lui-meme echouait -- « OCI runtime exec
+  failed: no space left on device ». Trois executions sorties en 128 sans un mot,
+  chacune diagnostiquee a cote, avant que le mode de nettoyage ne soit rendu bavard
+  et n'affiche enfin la place **en premier**.
+  **Le site, lui, a repondu tout du long** : la surveillance est restee verte, ce qui
+  est a la fois rassurant et le probleme -- rien ne disait que le disque etait plein.
+  **Remis d'aplomb a 88 %, 3,8 Go libres** : deux dumps du meme jour retires par la
+  rotation (ce qu'elle aurait fait seule a 3 h 41) et une base d'essai de ~2,5 Go
+  supprimee.
+  **Cinq choses changent, toutes tirees de la mesure :** le script passe par
+  l'**entree standard** et ne s'installe plus sur le VPS -- un nettoyage qui ne peut
+  pas s'installer parce que le disque est plein ne sert a rien ; la rotation tombe a
+  **2+1**, parce que 4+2 accumulerait 3,0 Go et n'en laisserait que 0,8, exactement
+  la marge qui vient de ne pas suffire ; le refus de sauvegarder passe a 2,0 Go ; un
+  **refus de restaurer sous 2,5 Go** apparait, garde-fou qui n'existait pas -- le
+  seuil ne protegeait que la sauvegarde, et c'est la restauration qui a rempli le
+  disque ; et la surveillance regarde l'**age de la derniere collecte**, qui grimpe
+  bien avant que la sonde ne bascule.
+  **Et le `.env` n'etait pas du shell.** `set -a && . .env` s'arretait sur
+  `ETL_USER_AGENT=carburant/0.1 (+https://...)`, parentheses non protegees, en
+  laissant `set -a` actif et la moitie des variables absentes. On lit les deux cles
+  necessaires au lieu d'executer le fichier -- ce qui est aussi plus sur.
+  **La restauration a blanc ne restaure plus toute la base** : le schema en entier,
+  puis les donnees de trois tables. Elle prouve que le dump se relit et que PostGIS
+  suit ; elle ne prouve pas qu'une restauration complete tiendrait ici, et la
+  procedure le dit noir sur blanc avec ce qu'il faut faire a la place.
+
 - **2026-12-02 — Un defaut de production trouve par hasard a 23 h 51 UTC.**
   Deux tests d'integration ont echoue en CI alors qu'ils passaient toute la journee.
   Ce n'est pas le hasard, c'est l'heure. `jours_a_calculer` lisait
