@@ -60,6 +60,41 @@ BASE=$(lire_cle POSTGRES_DB carburant)
 
 place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
 
+# La rotation, a part : `nettoyer` s'en sert aussi, et il doit pouvoir la lancer
+# **sans Docker** -- a 100 % de disque, `docker exec` lui-meme echoue.
+rotation_des_dumps() {
+  # `find` et non `ls` sur un motif : un glob sans correspondance fait sortir `ls`
+  # en 2, et avec `pipefail` le script s'arrete. C'est ce qui est arrive au premier
+  # vrai passage -- le dump etait ecrit et verifie, et la rotation a echoue parce
+  # qu'aucun lien hebdomadaire n'existait encore, un lundi.
+  #
+  # **On garde N jours, pas N fichiers.** Trois executions dans la meme heure, le
+  # 01/12, ont occupe trois des quatre places : il restait un seul jour d'historique
+  # pour 1,5 Go. « Quotidiennes » veut dire des jours differents. On ne retient donc
+  # que la derniere de chaque journee, et les N dernieres journees.
+  local gardees
+  gardees=$(mktemp)
+  find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump' -printf '%f\n' \
+    | sort -r \
+    | awk -F'carburant-' '{jour = substr($2, 1, 10); if (!(jour in vu)) { vu[jour] = 1; print }}' \
+    | head -n "$QUOTIDIENNES" \
+    | while read -r nom; do echo "$DEPOT/$nom"; done >> "$gardees"
+  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -type l -printf '%T@ %p\n' \
+    | sort -rn | head -n "$HEBDOMADAIRES" | cut -d' ' -f2- \
+    | while read -r lien; do readlink -f "$lien"; done >> "$gardees"
+
+  while IFS= read -r ancienne; do
+    if ! grep -qxF "$ancienne" "$gardees"; then
+      echo "on retire $(basename "$ancienne")"
+      rm -f "$ancienne"
+    fi
+  done < <(find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump')
+  rm -f "$gardees"
+
+  # Les liens hebdomadaires qui ne pointent plus nulle part.
+  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -xtype l -delete
+}
+
 nettoyer() {
   # **La place d'abord.** Quand le disque est plein, tout le reste ment : scp
   # echoue, Postgres refuse d'ecrire, et les messages d'erreur parlent d'autre
@@ -70,6 +105,16 @@ nettoyer() {
 
   titre "Les dumps"
   ls -lh "$DEPOT" 2>/dev/null || echo "aucun depot"
+
+  # **Liberer de la place avant de parler a Docker.** A 100 %, `docker exec` lui-meme
+  # echoue : « OCI runtime exec failed: no space left on device ». On ne peut donc
+  # meme pas interroger Postgres. Ce que fait cette etape n'est pas une decision
+  # nouvelle, c'est la rotation deja en place, appliquee sans Docker : on ne garde
+  # que la derniere sauvegarde de chaque journee, et les restes `.partiel` s'en vont.
+  titre "Rotation des dumps, sans Docker"
+  rm -f "$DEPOT"/*.partiel 2>/dev/null || true
+  rotation_des_dumps
+  echo "libre : $(place_libre_mo /) Mo"
 
   titre "Les bases d'essai restees en place"
   # Une restauration a blanc interrompue peut laisser sa base temporaire : elle
@@ -184,36 +229,7 @@ sauvegarder() {
     ln -sf "$(basename "$fichier")" "$DEPOT/hebdomadaire-$(date -u +%G-W%V)"
   fi
 
-  # `find` et non `ls` sur un motif : un glob sans correspondance fait sortir `ls`
-  # en 2, et avec `pipefail` le script s'arrete. C'est ce qui est arrive au premier
-  # vrai passage -- le dump etait ecrit et verifie, et la rotation a echoue parce
-  # qu'aucun lien hebdomadaire n'existait encore, un lundi.
-  #
-  # **On garde N jours, pas N fichiers.** Trois executions dans la meme heure, le
-  # 01/12, ont occupe trois des quatre places : il restait un seul jour d'historique
-  # pour 1,5 Go. « Quotidiennes » veut dire des jours differents. On ne retient donc
-  # que la derniere de chaque journee, et les N dernieres journees.
-  local gardees
-  gardees=$(mktemp)
-  find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump' -printf '%f\n' \
-    | sort -r \
-    | awk -F'carburant-' '{jour = substr($2, 1, 10); if (!(jour in vu)) { vu[jour] = 1; print }}' \
-    | head -n "$QUOTIDIENNES" \
-    | while read -r nom; do echo "$DEPOT/$nom"; done >> "$gardees"
-  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -type l -printf '%T@ %p\n' \
-    | sort -rn | head -n "$HEBDOMADAIRES" | cut -d' ' -f2- \
-    | while read -r lien; do readlink -f "$lien"; done >> "$gardees"
-
-  while IFS= read -r ancienne; do
-    if ! grep -qxF "$ancienne" "$gardees"; then
-      echo "on retire $(basename "$ancienne")"
-      rm -f "$ancienne"
-    fi
-  done < <(find "$DEPOT" -maxdepth 1 -name 'carburant-*.dump')
-  rm -f "$gardees"
-
-  # Les liens hebdomadaires qui ne pointent plus nulle part.
-  find "$DEPOT" -maxdepth 1 -name 'hebdomadaire-*' -xtype l -delete
+  rotation_des_dumps
 
   titre "Ce qui reste"
   ls -lh "$DEPOT"
