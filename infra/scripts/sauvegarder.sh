@@ -38,10 +38,25 @@ compose() { docker compose -f compose.prod.yaml "$@"; }
 titre() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 
 # Les identifiants viennent du .env du VPS, jamais d'une valeur ecrite ici.
-# shellcheck disable=SC1091
-set -a && . "$RACINE/.env" && set +a
-UTILISATEUR="${POSTGRES_USER:-carburant}"
-BASE="${POSTGRES_DB:-carburant}"
+#
+# **On le lit, on ne l'execute pas.** `set -a && . .env` paraissait plus court, mais
+# un `.env` n'est pas du shell : la ligne
+# `ETL_USER_AGENT=carburant/0.1 (+https://github.com/...)` contient des parentheses
+# non protegees, et le chargement s'arretait dessus en laissant `set -a` actif et la
+# moitie des variables absentes. Vu le 02/12/2026, quand le mode `nettoyer` est sorti
+# en 128 sans rien faire. Lire deux cles ne demande pas d'interprete.
+lire_cle() {
+  local cle="$1" defaut="$2" valeur
+  valeur=$(sed -n "s/^${cle}=//p" "$RACINE/.env" | tail -1 | tr -d '\r')
+  # Les guillemets eventuels autour de la valeur ne font pas partie de la valeur.
+  valeur="${valeur%\"}"
+  valeur="${valeur#\"}"
+  valeur="${valeur%\'}"
+  valeur="${valeur#\'}"
+  printf '%s' "${valeur:-$defaut}"
+}
+UTILISATEUR=$(lire_cle POSTGRES_USER carburant)
+BASE=$(lire_cle POSTGRES_DB carburant)
 
 place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
 
@@ -184,6 +199,23 @@ sauvegarder() {
   df -h "$DEPOT"
 }
 
+# Les tables dont l'essai restaure les **donnees**. Pas toute la base, et c'est la
+# place qui decide : restaurer 8,5 Go demande 8,5 Go libres, le disque en a 3,5.
+# Essaye quand meme le 02/12/2026 -- « No space left on device » au milieu des
+# partitions de 2019.
+#
+# Celles-ci tiennent dans quelques centaines de megaoctets et prouvent ce qu'on veut
+# prouver : que le dump se relit, que ses donnees arrivent entieres, et que PostGIS
+# et les index suivent -- le schema, lui, est restaure en entier.
+#
+# Ce que cet essai **ne prouve pas** : qu'une restauration complete tiendrait sur ce
+# disque. Elle ne tiendrait pas. `docs/restauration.md` le dit et dit quoi faire.
+TABLES_D_ESSAI=(
+  --table 'marts.dim_station'
+  --table 'marts.agregat_prix_jour'
+  --table 'meta.execution_etl'
+)
+
 restaurer_a_blanc() {
   local derniere temporaire
   derniere=$(ls -1t "$DEPOT"/carburant-*.dump 2>/dev/null | head -1)
@@ -200,24 +232,32 @@ restaurer_a_blanc() {
   # shellcheck disable=SC2064
   trap "compose exec -T db psql -U '$UTILISATEUR' -d postgres -c 'DROP DATABASE IF EXISTS $temporaire;' || true" EXIT
 
+  echo "place libre avant : $(place_libre_mo /) Mo"
   local debut fin
   debut=$(date +%s)
   # **Pas de `--jobs`.** Un restore parallele ne sait pas lire l'entree standard --
   # « parallel restore from standard input is not supported » -- et le dump est sur
-  # l'hote, pas dans le conteneur. Le copier dedans pour gagner quelques minutes
-  # demanderait 500 Mo de plus sur un disque deja a 89 %.
-  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner < "$derniere"
+  # l'hote, pas dans le conteneur.
+  #
+  # Le schema en entier d'abord : sans lui, ni PostGIS ni les index n'existent, et
+  # la verification finale ne prouverait rien.
+  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
+    --schema-only < "$derniere"
+  # Puis les donnees des seules tables retenues.
+  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner \
+    --data-only "${TABLES_D_ESSAI[@]}" < "$derniere"
   fin=$(date +%s)
   echo "restauree en $((fin - debut)) s"
+  echo "place libre apres : $(place_libre_mo /) Mo"
 
   titre "Ce qu'on retrouve"
   compose exec -T db psql -U "$UTILISATEUR" -d "$temporaire" -c "
-    SELECT 'stations' AS table, count(*) FROM marts.dim_station
-    UNION ALL SELECT 'prix', (SELECT sum(greatest(reltuples, 0))::bigint FROM pg_class c
-      JOIN pg_inherits i ON i.inhrelid = c.oid
-      WHERE i.inhparent = 'marts.fact_prix'::regclass)
-    UNION ALL SELECT 'agregats', count(*) FROM marts.agregat_prix_jour
-    UNION ALL SELECT 'executions', count(*) FROM meta.execution_etl;"
+    SELECT 'stations' AS objet, count(*)::text AS valeur FROM marts.dim_station
+    UNION ALL SELECT 'agregats', count(*)::text FROM marts.agregat_prix_jour
+    UNION ALL SELECT 'executions', count(*)::text FROM meta.execution_etl
+    UNION ALL SELECT 'partitions (schema seul, sans donnees)',
+                     count(*)::text FROM pg_inherits
+                      WHERE inhparent = 'marts.fact_prix'::regclass;"
 
   # Une base restauree doit aussi **repondre** : un comptage ne prouve pas que les
   # index et PostGIS ont suivi.

@@ -26,6 +26,26 @@ réintroduira à la prochaine exécution.
 
 ---
 
+## 1 bis. Ce que le disque permet, et ce qu'il ne permet pas
+
+**Mesuré le 02/12/2026 :** le VPS a 30 Go de disque, la base en occupe 8,5 et il
+reste **3,5 Go libres**. Une restauration complète demande autant de place que la
+base elle-même : **elle ne tient pas**. La tentative a échoué sur « No space left on
+device » au milieu des partitions de 2019.
+
+Conséquences, à connaître avant d'en avoir besoin :
+
+- **L'essai automatique ne restaure qu'une partie** — le schéma en entier, puis les
+  données de `dim_station`, `agregat_prix_jour` et `meta.execution_etl`. Il prouve
+  que le dump se relit et que PostGIS suit. Il ne prouve pas qu'une restauration
+  complète passerait.
+- **Pour une vraie restauration complète**, il faut d'abord faire de la place :
+  agrandir le volume dans la console Oracle Cloud, ou restaurer sur une autre
+  machine. La section 3 suppose cette place disponible.
+- **Ou bien** ne pas restaurer du tout et reconstruire depuis les archives
+  publiques (section 4) : trois heures vingt, et aucune place supplémentaire
+  nécessaire puisque la base est remplie au fur et à mesure.
+
 ## 2. Vérifier qu'une sauvegarde existe et se relit
 
 Depuis GitHub, sans ouvrir de terminal : onglet **Actions** → **Sauvegarde** → **Run
@@ -44,7 +64,9 @@ c'est un fichier.
 ## 3. Restaurer pour de vrai
 
 > **Opération destructive.** Elle remplace la base de production. Elle demande un
-> accès ssh au VPS et dix minutes. Faites la section 2 d'abord.
+> accès ssh au VPS, dix minutes, et **autant de place libre que la base occupe** —
+> voir la section 1 bis : ce n'est pas le cas aujourd'hui. Faites la section 2
+> d'abord.
 
 ### 3.1 Se connecter et regarder ce qu'on a
 
