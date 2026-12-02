@@ -306,3 +306,15 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
 - **La surveillance regarde l'age de la derniere collecte.** Pendant tout l'incident
   le site a repondu et la sonde est restee verte : une base qui ne peut plus ecrire
   se voit d'abord a un age de collecte qui grimpe.
+
+## 2026-12-02 — Ce qui est gratuit chez Oracle, mesuré et non suppose
+
+Baptiste a demande « qu'est-ce qui est gratuit ? » devant mes deux propositions de
+copie hors du VPS. La reponse tenait dans deux mesures, aucune des deux faite de
+memoire.
+
+| Date | Décision | Raison | Alternative écartée |
+|---|---|---|---|
+| 2026-12-02 | **Agrandir le disque du VPS plutôt que récupérer `/var/oled`** | La [documentation Always Free d'Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) (consultée le 02/12/2026) donne **200 Go** de Block Volume, boot et block confondus, dans la région d'origine. Le VPS n'en utilise que **50**. C'est non destructif, ça ne coûte rien, et c'est la seule option qui rende une **restauration complète** possible — 3,3 Go libres ne le permettent pas. | Supprimer `ocivolume-oled` pour récupérer 15 Go : gratuit aussi et sans toucher au compte, mais le volume est en **XFS, qui ne se réduit pas** — il faudrait le supprimer, donc une opération destructive en production pour trois fois moins de place |
+| 2026-12-02 | **Object Storage pour la copie hors du VPS**, et non une sauvegarde de volume Oracle | Même page : **20 Go** (Standard + Infrequent Access + Archive confondus) et **50 000 requêtes d'API par mois**. Un dump pèse 505 Mo : cela fait de la place pour une quarantaine de copies, et 50 000 requêtes couvrent très largement un envoi par jour. Et c'est le dump logique qu'on veut archiver, relisible table par table. | Les **cinq sauvegardes de volume** Always Free : gratuites et stockées hors de l'instance, mais ce sont des instantanés du disque entier, liés à la même région et au même compte, et on ne peut pas en extraire une table |
+| 2026-12-02 | **Ne rien décider seul sur les quotas du compte** | Les 200 Go et les 20 Go sont des quotas **de tenancy**, partagés par tous les volumes et tous les compartiments. Je ne vois pas la console de Baptiste : un volume orphelin d'une instance supprimée consommerait ces 200 Go sans que rien ici ne le montre. | Supposer que le compte est vierge et le laisser découvrir une facture |

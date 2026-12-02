@@ -28,10 +28,32 @@ réintroduira à la prochaine exécution.
 
 ## 1 bis. Ce que le disque permet, et ce qu'il ne permet pas
 
-**Mesuré le 02/12/2026 :** le VPS a 30 Go de disque, la base en occupe 8,5 et il
-reste **3,5 Go libres**. Une restauration complète demande autant de place que la
-base elle-même : **elle ne tient pas**. La tentative a échoué sur « No space left on
-device » au milieu des partitions de 2019.
+**Mesuré le 02/12/2026** (action `mesurer` du workflow **Sauvegarde**) :
+
+```
+sda                  50G
+├─sda1              100M vfat        /boot/efi
+├─sda2                2G xfs         /boot
+└─sda3             44.5G LVM2_member
+  ├─ocivolume-root 29.5G xfs         /            → 27 Go utilisés, 3,3 libres (90 %)
+  └─ocivolume-oled   15G xfs         /var/oled    → 388 Mo utilisés (3 %)
+```
+
+La base occupe 8,5 Go et Docker 12. Une restauration complète demande autant de
+place que la base elle-même : **elle ne tient pas**. La tentative a échoué sur
+« No space left on device » au milieu des partitions de 2019.
+
+Deux choses que cette mesure a apprises :
+
+- **Le disque fait 50 Go, pas 30.** Le volume logique monté sur `/` n'en prend que
+  29,5 ; `/var/oled` — le volume de diagnostic de l'image Oracle Linux — en
+  immobilise **15 pour 388 Mo utilisés**. Il est en XFS, qui **ne se réduit pas** :
+  le récupérer veut dire supprimer le volume, pas le rétrécir.
+- **Oracle offre 200 Go, boot et block confondus** ([documentation Always Free,
+  consultée le 02/12/2026](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)) :
+  « 200 GB total of combined boot volume and block volume Always Free Block Volume
+  storage in the home region ». Agrandir ce disque **ne coûte rien**, à condition
+  qu'aucun autre volume du compte ne consomme déjà ces 200 Go.
 
 Conséquences, à connaître avant d'en avoir besoin :
 
@@ -40,8 +62,9 @@ Conséquences, à connaître avant d'en avoir besoin :
   que le dump se relit et que PostGIS suit. Il ne prouve pas qu'une restauration
   complète passerait.
 - **Pour une vraie restauration complète**, il faut d'abord faire de la place :
-  agrandir le volume dans la console Oracle Cloud, ou restaurer sur une autre
-  machine. La section 3 suppose cette place disponible.
+  agrandir le volume dans la console Oracle Cloud puis lancer `sudo
+  /usr/libexec/oci-growfs` sur le VPS, ou restaurer sur une autre machine. La
+  section 3 suppose cette place disponible.
 - **Ou bien** ne pas restaurer du tout et reconstruire depuis les archives
   publiques (section 4) : trois heures vingt, et aucune place supplémentaire
   nécessaire puisque la base est remplie au fur et à mesure.

@@ -347,11 +347,16 @@ Deux défauts réels trouvés par ces mesures, invisibles à la relecture : un b
 refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 
 ### J6 — Production et présentation
-- [ ] Sauvegardes, restauration testée pour de vrai — script écrit et **mesuré sur
-      le VPS** (dump 507 Mo en 182 s, 5,0 Go libres sur 30), rotation ramenée de 7+4
-      à **4+2** parce que celle de la spec ne tenait pas. Procédure écrite dans
-      [`docs/restauration.md`](restauration.md). *Reste : la première sauvegarde
-      réelle et la restauration à blanc.*
+- [x] **Sauvegardes, restauration testée pour de vrai** — 02/12/2026. Une
+      sauvegarde réelle sur le VPS (**505 Mo**), et une **restauration à blanc
+      réussie** : le dump rejoué dans une base temporaire en **191 s**, 19 026
+      stations, 3 822 791 agrégats, 6 facteurs CO2, 243 partitions — et surtout
+      **189 stations retrouvées autour du Prado par PostGIS**, ce qu'un comptage de
+      lignes ne prouve pas. Rotation ramenée de 7+4 à **2+1** après l'incident du
+      disque plein : ce sont les mesures qui ont fixé le chiffre, pas la spec.
+      Procédure dans [`docs/restauration.md`](restauration.md).
+      *Reste : la restauration ne porte que sur une partie des données, faute de
+      place — voir la ligne suivante.*
 - [x] **Alerte en cas d'échec de collecte ou de données trop vieilles** — 01/12/2026,
       `surveillance.yml` interroge le site **depuis GitHub** toutes les demi-heures et
       ouvre une issue. Pas healthchecks.io, qui demande un compte à Baptiste. Quatre
@@ -362,8 +367,13 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
       compromis qui ont coûté une panne.
 - [x] **comprendre-le-projet.md complet** — 01/12/2026, **25 questions** de recruteur,
       dont une sur une erreur que j'ai faite.
-- [ ] Copie des sauvegardes **hors du VPS** — demande une décision de Baptiste
-      (l'espace objet d'Oracle, 20 Go gratuits sur son compte).
+- [ ] Copie des sauvegardes **hors du VPS** — demande une décision de Baptiste.
+      Chiffres vérifiés sur la documentation officielle d'Oracle le 02/12 :
+      **20 Go** d'Object Storage et **50 000 requêtes par mois** en Always Free.
+- [ ] **Agrandir le disque du VPS** — demande une action de Baptiste dans sa console.
+      Mesuré le 02/12 : le disque fait **50 Go** et Oracle en offre **200** (boot et
+      block confondus). C'est ce qui débloquerait une restauration complète, que
+      3,6 Go libres ne permettent pas.
 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
