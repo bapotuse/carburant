@@ -357,8 +357,13 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
       lignes ne prouve pas. Rotation ramenée de 7+4 à **2+1** après l'incident du
       disque plein : ce sont les mesures qui ont fixé le chiffre, pas la spec.
       Procédure dans [`docs/restauration.md`](restauration.md).
-      *Reste : la restauration ne porte que sur une partie des données, faute de
-      place — voir la ligne suivante.*
+      **Complété le 02/12 après l'agrandissement du disque** : l'essai rejoue
+      désormais **toute** la base — 8,8 Go, **627 s**, 19 026 stations, 3 823 379
+      agrégats, 243 partitions, **189 stations retrouvées autour du Prado par
+      PostGIS** — et la rotation revient aux **7+4** de la spec. La sauvegarde
+      quotidienne est passée **sous systemd sur le VPS** (la planification de GitHub
+      n'avait jamais tenu un seul de ses rendez-vous), et elle a été **fait sonner
+      pour de vrai** : `status=0/SUCCESS`, dump de 506 Mo, rotation appliquée.
 - [ ] **Alerte en cas d'échec de collecte ou de données trop vieilles** — écrite et
       fonctionnelle, **mais son réveil ne sonne pas**. `surveillance.yml` fait les
       cinq vérifications voulues et ouvre bien une issue (vérifié le 01/12 en forçant
@@ -374,17 +379,74 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
       compromis qui ont coûté une panne.
 - [x] **comprendre-le-projet.md complet** — 01/12/2026, **25 questions** de recruteur,
       dont une sur une erreur que j'ai faite.
+- [x] **Agrandir le disque du VPS** — 02/12/2026. Baptiste a porté le volume à
+      **200 Go** dans sa console ; l'action `agrandir` (`oci-growfs`) a étendu la
+      partition, le LVM et le système de fichiers en une seconde, sans redémarrage ni
+      coupure. `/` passe de 30 Go à **183**, dont **156 libres** — 15 % au lieu de
+      86 %. Gratuit : Oracle donne 200 Go de Block Volume, boot et block confondus.
 - [ ] Copie des sauvegardes **hors du VPS** — demande une décision de Baptiste.
       Chiffres vérifiés sur la documentation officielle d'Oracle le 02/12 :
       **20 Go** d'Object Storage et **50 000 requêtes par mois** en Always Free.
-- [ ] **Agrandir le disque du VPS** — demande une action de Baptiste dans sa console.
-      Mesuré le 02/12 : le disque fait **50 Go** et Oracle en offre **200** (boot et
-      block confondus). C'est ce qui débloquerait une restauration complète, que
-      3,6 Go libres ne permettent pas.
 
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-02 (disque) — 200 Go, et quatre defauts que seule l'execution a montres.**
+  Baptiste a porte le volume de 50 a 200 Go. `oci-growfs` a etendu la partition, le
+  LVM et le systeme de fichiers **en une seconde**, sans redemarrage ni coupure :
+  `/` passe de 30 Go a **183**, dont **156 libres** -- 15 % au lieu de 86 %. Les
+  3,40 Gio non partitionnes ont ete ramasses au passage.
+  **Trois compromis tombent, et aucun n'etait un choix.** La rotation revient aux
+  **7+4** de la spec (rabotee a 4+2 puis a 2+1 par manque de place). Le seuil de
+  refus de restaurer, fixe a 2 500 Mo, devient **calcule** -- la taille reelle de la
+  base plus 20 % : le chiffre fixe s'etait trompe deux fois, il autorisait une
+  restauration qui demandait 8 500 Mo et serait devenu derisoire sur 183 Go. Et
+  l'essai de restauration rejoue **toute** la base : **627 s**, 8,8 Go, 19 026
+  stations, 3 823 379 agregats, 243 partitions, 189 stations retrouvees autour du
+  Prado par PostGIS.
+  **Le test de rotation ne testait rien**, et son propre docstring l'admettait : il
+  recopiait la logique et les constantes, donc il a continue d'annoncer « attendu 2
+  et 2 » apres le passage a 7+4. Il **charge** desormais le vrai script et appelle sa
+  vraie fonction. Verifie en cassant la rotation : sortie 1, « reste 2 fichiers
+  (attendu 7) ».
+  **Et la planification de GitHub ne tient pas ses rendez-vous.** Mesure : le depot
+  entier comptait **un seul** evenement `schedule` depuis sa creation, parti
+  **20 heures apres** son heure. La sauvegarde quotidienne de 3 h 41 n'avait jamais
+  tourne -- toutes celles faites jusqu'ici l'avaient ete a la main -- et la
+  surveillance n'avait **jamais** tourne d'elle-meme en dix-sept heures. La
+  sauvegarde passe donc **sous systemd sur le VPS**, avec `Persistent=true` pour
+  rattraper un rendez-vous manque ; c'est de toute facon une operation locale. La
+  surveillance doit rester a l'exterieur : sa case est **decochee** et un compte
+  healthchecks.io est demande a Baptiste. Le 01/12 j'avais verifie que l'alerte
+  sonne ; pas que le reveil sonne.
+  **Quatre defauts trouves en faisant tourner, aucun par relecture.**
+  1. Rendre le script sourcable pour les tests a **tue la sauvegarde** : il arrive
+     par l'entree standard (`bash -s`), ou `BASH_SOURCE` n'existe pas, et `set -u`
+     a fait le reste. « Source » veut dire : `BASH_SOURCE[0]` pose **et** different
+     de `$0`. Cas 5 des tests ajoute, verifie en remettant le defaut.
+  2. **Un deploiement a ecrase le script pendant que systemd l'executait.** `scp`
+     tronque et reecrit sur place, et bash lit un script au fil de l'eau : le dump
+     etait ecrit, la rotation faite, puis mort sur « line 505: ce: command not
+     found » -- un fragment du nouveau fichier, dans un fichier qui n'en comptait
+     que 504. La date du fichier installe tombe en plein dans l'execution. On depose
+     a cote et on renomme : `mv` est atomique.
+  3. **La verification de l'essai ne comptait pas les prix.** Elle comptait stations,
+     agregats et partitions -- tout sauf `fact_prix`, parce que l'essai d'avant ne
+     restaurait pas ses donnees. Elle aurait declare « reussie » une restauration ou
+     les 64 millions de changements manquaient, avec 243 partitions vides.
+  4. **La minuterie a ete faite sonner**, et pas seulement armee : action
+     `essai-minuterie`. `status=0/SUCCESS` au second essai -- le premier etant le
+     defaut 2.
+  **Et un bruit refuse puis tolere avec ses preuves** : la suite Safari a echoue une
+  fois en production sur « ResizeObserver loop completed with undelivered
+  notifications ». Avant de le faire taire : notre code n'en cree aucun (le seul est
+  celui de MapLibre), il n'apparait jamais en local sur quatre essais, et il est
+  apparu une fois par l'internet. Tolere sur la carte seule, et **inscrit dans le
+  rapport** au lieu d'etre avale.
+  Trois fragilites d'outillage notees dans `docs/a-verifier.md` : un SIGILL dans la
+  construction arm64 emulee, un 401 de GHCR, et le filtre `?head_sha=` du proxy qui
+  rend une liste vide au lieu d'une erreur.
 
 - **2026-12-02 (Safari) — le site tourne enfin sur le moteur de l'appareil reel.**
   Baptiste a confirme « Ma position » a la main. Une verification qu'une personne
