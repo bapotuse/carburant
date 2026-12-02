@@ -269,7 +269,12 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
 - **Les dates d'agregat se lisent en heure de Paris**, `AT TIME ZONE 'Europe/Paris'`,
   et non dans le fuseau de la session. `max(maj)::date` prenait UTC : entre minuit et
   1 h a Paris -- deux heures en ete -- il rendait la veille, alors que `fin_du_jour`
-  et le calcul en masse raisonnent deja en heure francaise. L'agregat etait borne a
-  minuit heure de Paris et les prix de cette heure-la n'entraient dans **aucun**
-  agregat, quatre fois par nuit depuis le Jalon 2. Trouve par deux tests
-  d'integration qui ont echoue a 23 h 51 UTC le 01/12/2026, pas par relecture.
+  et le calcul en masse raisonnent deja en heure francaise. Le jour francais en cours
+  n'etait alors **pas calcule du tout**. Trouve par deux tests d'integration qui ont
+  echoue a 23 h 51 UTC le 01/12/2026, pas par relecture.
+  **Portee, mesuree et non supposee** : l'effet est transitoire. Avec le defaut en
+  place, une collecte a 00 h 30 Paris laisse 0 agregat pour ce jour, et la collecte
+  suivante -- apres 1 h -- en produit 8, les prix de 00 h 30 compris. Aucune donnee
+  perdue : c'est l'agregat du jour courant, et donc les anecdotes du jour, qui
+  manquaient pendant au plus une heure chaque nuit. La premiere redaction de cette
+  ligne parlait d'une perte definitive ; c'etait faux.

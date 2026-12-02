@@ -24,6 +24,7 @@ on:
           - mesurer
           - sauvegarder
           - restaurer-a-blanc
+          - nettoyer
   schedule:
     # Tous les jours a 3 h 41 UTC, loin des collectes du quart d'heure.
     - cron: '41 3 * * *'

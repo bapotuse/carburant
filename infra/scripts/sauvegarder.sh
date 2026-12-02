@@ -45,6 +45,31 @@ BASE="${POSTGRES_DB:-carburant}"
 
 place_libre_mo() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
 
+nettoyer() {
+  titre "Les bases d'essai restees en place"
+  # Une restauration a blanc interrompue peut laisser sa base temporaire : elle
+  # occupe alors plusieurs gigaoctets sur un disque deja juste, et un disque plein
+  # arrete Postgres. Arrive le 02/12/2026, quand la restauration a manque de place.
+  local restes
+  restes=$(compose exec -T db psql -U "$UTILISATEUR" -d postgres -tAc \
+    "SELECT datname FROM pg_database WHERE datname LIKE 'essai_restauration_%'" | tr -d '\r')
+  if [ -z "$restes" ]; then
+    echo "aucune."
+  else
+    echo "$restes" | while read -r nom; do
+      [ -n "$nom" ] || continue
+      echo "on supprime $nom"
+      compose exec -T db psql -U "$UTILISATEUR" -d postgres \
+        -c "DROP DATABASE IF EXISTS $nom WITH (FORCE);"
+    done
+  fi
+
+  titre "La place"
+  df -h / "$DEPOT" 2>/dev/null || df -h /
+  compose exec -T db psql -U "$UTILISATEUR" -d postgres -c \
+    "SELECT datname, pg_size_pretty(pg_database_size(datname)) FROM pg_database ORDER BY pg_database_size(datname) DESC;"
+}
+
 mesurer() {
   titre "La place"
   df -h / "$DEPOT" 2>/dev/null || df -h /
@@ -203,8 +228,9 @@ restaurer_a_blanc() {
 }
 
 case "${1:-sauvegarder}" in
+  nettoyer) nettoyer ;;
   mesurer) mesurer ;;
   sauvegarder) sauvegarder ;;
   restaurer-a-blanc) restaurer_a_blanc ;;
-  *) echo "usage: $0 {mesurer|sauvegarder|restaurer-a-blanc}" >&2; exit 2 ;;
+  *) echo "usage: $0 {nettoyer|mesurer|sauvegarder|restaurer-a-blanc}" >&2; exit 2 ;;
 esac

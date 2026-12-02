@@ -212,11 +212,15 @@ def jours_a_calculer(
         #
         # Consequence, trouvee par deux tests d'integration qui ont echoue a 23 h 51
         # UTC le 01/12/2026 : entre minuit et 1 h a Paris -- deux heures en ete --
-        # la date UTC est encore celle de la veille. `dernier` valait donc hier,
-        # l'agregat etait calcule jusqu'a minuit heure de Paris, et **les prix
-        # collectes dans cette heure-la n'entraient dans aucun agregat**. La
-        # collecte tourne toutes les quinze minutes : cela arrivait quatre fois par
-        # nuit, toutes les nuits, depuis le Jalon 2.
+        # la date UTC est encore celle de la veille. `dernier` valait donc hier, et
+        # **le jour francais en cours n'etait pas calcule du tout**.
+        #
+        # L'effet est transitoire, et c'est la mesure qui le dit, pas le
+        # raisonnement : avec le defaut en place, une collecte a 00 h 30 Paris laisse
+        # **0 agregat** pour ce jour-la, et la collecte suivante -- apres 1 h, donc
+        # au plus tard a 01 h 15 -- en produit 8, les prix de 00 h 30 compris. Aucune
+        # donnee n'est perdue ; c'est l'agregat du jour courant qui manque pendant au
+        # plus une heure chaque nuit, et avec lui les anecdotes du jour.
         curseur.execute(
             """
             SELECT min(maj AT TIME ZONE 'Europe/Paris')::date,

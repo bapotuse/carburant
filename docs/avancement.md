@@ -374,10 +374,14 @@ Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le documen
   Ce n'est pas le hasard, c'est l'heure. `jours_a_calculer` lisait
   `max(maj)::date`, donc **dans le fuseau de la session** -- UTC en pratique -- quand
   tout le reste du calcul raisonne en heure francaise. Entre minuit et 1 h a Paris
-  (deux heures en ete), la date UTC est encore celle de la veille : l'agregat etait
-  borne a minuit heure de Paris, et **les prix collectes dans cette heure-la
-  n'entraient dans aucun agregat**. Quatre fois par nuit, toutes les nuits, depuis le
-  Jalon 2.
+  (deux heures en ete), la date UTC est encore celle de la veille : **le jour
+  francais en cours n'etait pas calcule du tout**.
+  **Et la portee a ete mesuree, pas supposee** -- parce que ma premiere redaction
+  disait « les prix de cette heure-la n'entraient dans aucun agregat », ce qui est
+  faux. Avec le defaut en place : une collecte a 00 h 30 Paris laisse **0 agregat**
+  pour ce jour, la collecte suivante en produit **8**, les prix de 00 h 30 compris.
+  Rien n'est perdu ; c'est l'agregat du jour courant -- et avec lui les anecdotes du
+  jour -- qui manquait pendant au plus une heure chaque nuit, depuis le Jalon 2.
   **Le premier test ecrit pour le verrouiller ne prouvait rien** : il placait le prix
   a 00 h 30 heure de Paris, mais l'horodatage atterrissait a 00 h 30 UTC, ou les deux
   dates coincident -- il passait avec le defaut en place. Reecrit a 23 h 30 UTC,
