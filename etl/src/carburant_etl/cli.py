@@ -18,10 +18,11 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from carburant_etl.config import PREMIERE_ANNEE_ARCHIVE, Config
+from carburant_etl.surveillance import Surveillance
 
 
 def _parseur() -> argparse.ArgumentParser:
@@ -100,30 +101,62 @@ def _migrate() -> int:
 
 
 def _run(rejouer: Path | None) -> int:
-    """Collecte, transforme, charge, puis controle."""
+    """Collecte, transforme, charge, controle, et annonce qu'elle a reussi.
+
+    L'annonce est le **dead man's switch** du projet : c'est l'absence de signal qui
+    alerte, pas sa presence. Voir `carburant_etl.surveillance`. Sans
+    `HEALTHCHECK_URL` dans l'environnement, elle est sans effet -- le developpement
+    et la CI ne changent pas de comportement.
+    """
     # Import tardif : `etl --help` ne doit pas avoir besoin d'une base joignable.
+    config = Config.depuis_environnement()
+    # Tout `print` de cette fonction part aussi dans le corps du signal : l'alerte
+    # porte la derniere sortie reelle au lieu de « aucun signal recu ».
+    with Surveillance(config.healthcheck_url) as veille:
+
+        def dire(ligne: str, *, erreur: bool = False) -> None:
+            print(ligne, file=sys.stderr if erreur else sys.stdout)
+            veille.ajouter(ligne)
+
+        return _collecter(config, rejouer, veille, dire)
+
+
+def _collecter(
+    config: Config,
+    rejouer: Path | None,
+    veille: Surveillance,
+    dire: Callable[..., None],
+) -> int:
+    """Le corps de `etl run`. Separe pour que la veille enveloppe tout, y compris
+    une exception imprevue : un plantage doit alerter autant qu'un controle rouge."""
     from carburant_etl.pipeline import EchecQualite, executer
 
     try:
-        resultat = executer(Config.depuis_environnement(), rejouer=rejouer)
+        resultat = executer(config, rejouer=rejouer)
     except EchecQualite as echec:
         # Les donnees sont chargees et l'execution est deja journalisee en echec.
         # On sort en erreur pour que le planificateur et l'alerte le sachent.
+        #
+        # `marquer_echec` n'est pas redondant avec le code de sortie : on ne leve pas
+        # d'exception ici, donc sans lui le gestionnaire de contexte annoncerait une
+        # reussite -- et une collecte qui charge des donnees fausses passerait pour
+        # bonne aux yeux du surveillant.
+        veille.marquer_echec()
         for verdict in echec.echecs:
-            print(f"qualite [ECHEC] {verdict.nom} : {verdict.mesure}", file=sys.stderr)
+            dire(f"qualite [ECHEC] {verdict.nom} : {verdict.mesure}", erreur=True)
         return 1
 
     if resultat.inchange:
-        print("contenu inchange depuis la derniere collecte : rien a charger.")
+        dire("contenu inchange depuis la derniere collecte : rien a charger.")
         return 0
 
-    print(
+    dire(
         f"collecte #{resultat.collecte_id} : {resultat.stations} stations, "
         f"{resultat.prix} lignes de prix, {resultat.rejets} rejets."
     )
     if resultat.marts is not None:
         m = resultat.marts
-        print(
+        dire(
             f"marts : {m.stations_inserees} station(s) nouvelle(s), "
             f"{m.stations_mises_a_jour} mise(s) a jour, "
             f"{m.stations_desactivees} desactivee(s) ; "
@@ -131,19 +164,19 @@ def _run(rejouer: Path | None) -> int:
             f"{m.prix_revus} deja connu(s) ; {m.ruptures} rupture(s)."
         )
         if m.partitions_creees:
-            print(f"partitions creees : {', '.join(m.partitions_creees)}")
+            dire(f"partitions creees : {', '.join(m.partitions_creees)}")
     if resultat.qualite is not None:
         echecs = [v for v in resultat.qualite if not v.ok]
         if echecs:
             for verdict in echecs:
-                print(
+                dire(
                     f"qualite [{'ECHEC' if verdict.bloquant else 'alerte'}] "
                     f"{verdict.nom} : {verdict.mesure}"
                 )
         else:
-            print(f"qualite : {len(resultat.qualite)} controles, tous au vert.")
+            dire(f"qualite : {len(resultat.qualite)} controles, tous au vert.")
     if resultat.fichiers_purges or resultat.collectes_purgees:
-        print(
+        dire(
             f"purge : {resultat.fichiers_purges} fichier(s) brut(s), "
             f"{resultat.collectes_purgees} collecte(s) de staging."
         )

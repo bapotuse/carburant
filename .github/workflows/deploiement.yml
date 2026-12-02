@@ -204,12 +204,19 @@ jobs:
         env:
           HOTE: ${{ secrets.VPS_HOST }}
           UTILISATEUR: ${{ secrets.VPS_USER }}
+          # Le signal de vie de la collecte. Secret : l'URL de healthchecks.io est une
+          # **capacite** -- qui la detient peut envoyer de faux signaux et donc faire
+          # taire l'alerte. Elle passe par l'environnement, jamais par la ligne de
+          # commande (`ps` la montrerait a tout le monde sur le VPS), et le script ne
+          # journalise que son hote. Absente, la collecte n'annonce simplement rien.
+          VEILLE: ${{ secrets.HEALTHCHECK_URL }}
         run: |
           set -eu
           url='${{ vars.CARBURANT_SITE_URL || env.SITE_PAR_DEFAUT }}'
           echo "Site : $url"
           ssh deploiement-carburant \
-            "SITE_URL='$url' IP_PUBLIQUE='$HOTE' bash /opt/carburant/preparer-le-vps.sh"
+            "SITE_URL='$url' IP_PUBLIQUE='$HOTE' HEALTHCHECK_URL='$VEILLE' \
+             bash /opt/carburant/preparer-le-vps.sh"
 
       - name: Authentifier le VPS aupres de GHCR
         env:

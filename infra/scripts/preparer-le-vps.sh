@@ -162,6 +162,28 @@ CARBURANT_API_BASE=http://api:8000/v1
 
 IMAGE_DB=$image_db
 FIN
+
+# **Le signal de vie de la collecte, s'il est configure.**
+#
+# Hors du bloc ci-dessus, et pour une raison precise : c'est un secret. L'URL de
+# healthchecks.io est une **capacite** -- qui la detient peut envoyer de faux signaux
+# et donc **faire taire** l'alerte. Elle n'existe ni dans le depot ni dans ce script :
+# elle arrive du secret GitHub `HEALTHCHECK_URL`, et n'est jamais affichee.
+#
+# Si le secret n'existe pas, la ligne n'est pas ecrite et la collecte n'annonce rien.
+# C'est le comportement voulu tant que Baptiste n'a pas cree sa verification.
+if [ -n "${HEALTHCHECK_URL:-}" ]; then
+    printf '\nHEALTHCHECK_URL=%s\n' "$HEALTHCHECK_URL" >> .env
+    # **L'hote seul, et rien d'autre.** La premiere version de cette ligne affichait
+    # `${HEALTHCHECK_URL#*//}`, qui ne retire que le schema : l'identifiant de la
+    # verification partait en entier dans le journal du deploiement, lisible par
+    # quiconque ouvre le workflow. On retire le schema, puis tout ce qui suit l'hote.
+    hote_veille=${HEALTHCHECK_URL#*//}
+    echo "Signal de vie de la collecte : configure (vers ${hote_veille%%/*})."
+else
+    echo "Signal de vie de la collecte : aucun secret HEALTHCHECK_URL, la collecte n'annoncera rien."
+fi
+
 chmod 600 .env
 echo "$RACINE/.env ecrit, droits 600."
 
