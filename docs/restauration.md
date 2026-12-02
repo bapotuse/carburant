@@ -91,11 +91,15 @@ cd /opt/carburant && sudo docker compose -f compose.prod.yaml exec -T db \
 
 ```bash
 cd /opt/carburant && sudo docker compose -f compose.prod.yaml exec -T db \
-  pg_restore -U carburant -d carburant --no-owner --jobs 2 \
+  pg_restore -U carburant -d carburant --no-owner \
   < /var/sauvegardes/carburant/LE_FICHIER_CHOISI.dump
 ```
 
-Remplacez `LE_FICHIER_CHOISI.dump` par le nom relevé à l'étape 3.1.
+Remplacez `LE_FICHIER_CHOISI.dump` par le nom relevé à l'étape 3.1. Comptez quelques
+minutes : la restauration est **séquentielle**, et elle le reste. Cette page portait
+d'abord un `--jobs 2`, et la commande échouait — « parallel restore from standard
+input is not supported ». C'est la première exécution réelle qui l'a montré, pas la
+relecture.
 
 `pg_restore` affiche des avertissements sur les extensions et les propriétaires :
 c'est normal avec `--no-owner`, et ce ne sont pas des erreurs.

@@ -177,7 +177,11 @@ restaurer_a_blanc() {
 
   local debut fin
   debut=$(date +%s)
-  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner --jobs 2 < "$derniere"
+  # **Pas de `--jobs`.** Un restore parallele ne sait pas lire l'entree standard --
+  # « parallel restore from standard input is not supported » -- et le dump est sur
+  # l'hote, pas dans le conteneur. Le copier dedans pour gagner quelques minutes
+  # demanderait 500 Mo de plus sur un disque deja a 89 %.
+  compose exec -T db pg_restore -U "$UTILISATEUR" -d "$temporaire" --no-owner < "$derniere"
   fin=$(date +%s)
   echo "restauree en $((fin - debut)) s"
 
