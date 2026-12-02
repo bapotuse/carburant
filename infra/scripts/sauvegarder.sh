@@ -195,6 +195,11 @@ mesurer() {
   du -shx /var/lib/docker "$DEPOT" "$RACINE" /var/log /var/oled 2>/dev/null \
     | sort -rh || true
   echo
+  # `/var/lib/docker` melange les images et le volume de la base : sans cette
+  # ventilation on croit a des images qui s'accumulent la ou c'est la base qui
+  # grossit, et on va nettoyer au mauvais endroit.
+  docker system df 2>/dev/null || true
+  echo
   ls -lh "$DEPOT" 2>/dev/null || echo "aucune sauvegarde"
 
   titre "Ce que pese un dump"
