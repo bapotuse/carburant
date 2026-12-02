@@ -168,6 +168,17 @@ nettoyer() {
 }
 
 mesurer() {
+  titre "Le disque, en detail"
+  # Pas seulement `df` : les images Oracle Linux posent un LVM, et le volume logique
+  # n'occupe pas toujours tout le disque. S'il reste de la place non allouee dans le
+  # groupe, on peut agrandir sans rien payer ni rien deplacer. C'est la premiere
+  # chose a savoir avant de parler de stockage objet a Baptiste.
+  lsblk 2>/dev/null || true
+  echo
+  vgs 2>/dev/null || echo "pas de LVM"
+  echo
+  lvs 2>/dev/null || true
+
   titre "La place"
   df -h / "$DEPOT" 2>/dev/null || df -h /
   echo "base : $(compose exec -T db psql -U "$UTILISATEUR" -d "$BASE" -tAc \
