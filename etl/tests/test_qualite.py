@@ -636,3 +636,53 @@ def test_le_calcul_en_masse_ne_depasse_pas_aujourd_hui(base: str) -> None:
         ).fetchone()
     assert ligne is not None
     assert ligne[0] == 0, "aucun agregat ne doit porter un jour a venir"
+
+
+@sans_base
+def test_un_prix_de_la_premiere_heure_parisienne_entre_dans_l_agregat(base: str) -> None:
+    """23 h 30 UTC, c'est minuit et demi a Paris : le jour agrege doit etre le francais.
+
+    **Ce test ne depend pas de l'heure a laquelle la suite tourne**, et c'est tout
+    son interet. Le defaut qu'il verrouille n'apparaissait qu'entre minuit et 1 h a
+    Paris -- deux heures en ete : `max(maj)::date` prenait le fuseau de la session,
+    UTC en pratique, et rendait la veille, alors que `fin_du_jour` et le calcul en
+    masse raisonnent en heure francaise. L'agregat etait donc borne a minuit heure
+    de Paris, et les prix collectes dans cette heure-la n'entraient **dans aucun
+    agregat**. La collecte tourne toutes les quinze minutes : quatre fois par nuit,
+    toutes les nuits, depuis le Jalon 2.
+
+    Deux tests l'ont attrape par hasard a 23 h 51 UTC le 01/12/2026. Celui-ci le
+    provoque, quelle que soit l'heure qu'il est.
+    """
+    paris = ZoneInfo("Europe/Paris")
+    # Le jour francais vise : hier a Paris, donc clos, donc rien ne depend du futur.
+    jour_francais = dt.datetime.now(tz=paris).date() - dt.timedelta(days=1)
+    # 23 h 30 la veille **en UTC** : c'est 00 h 30 a Paris le jour vise, en hiver
+    # comme en ete. C'est precisement la tranche ou les deux dates divergent.
+    instant = dt.datetime.combine(
+        jour_francais - dt.timedelta(days=1), dt.time(23, 30), tzinfo=dt.UTC
+    )
+    assert instant.astimezone(paris).date() == jour_francais
+    assert instant.date() != jour_francais, "le montage doit bien enjamber minuit"
+
+    stations, lignes = un_departement(combien=4, prix_eur=1.750, instant=instant)
+    connexion = ouvrir(base)
+    try:
+        charger_tout(connexion, instant, stations, lignes)
+        agregats.rafraichir(connexion, jours=None)
+        with connexion.cursor() as curseur:
+            curseur.execute(
+                "SELECT jour, stations FROM marts.agregat_prix_jour "
+                "WHERE dimension = 'france' AND carburant = 'gazole'"
+            )
+            lignes_agregat = curseur.fetchall()
+    finally:
+        connexion.close()
+
+    jours = [ligne[0] for ligne in lignes_agregat]
+    assert jour_francais in jours, (
+        f"aucun agregat pour le {jour_francais} (trouves : {jours}) : un prix de "
+        "00 h 30 heure de Paris a ete rattache au jour UTC precedent"
+    )
+    stations_comptees = next(ligne[1] for ligne in lignes_agregat if ligne[0] == jour_francais)
+    assert stations_comptees == 4

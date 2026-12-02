@@ -266,3 +266,10 @@ Toute décision prise pendant un jalon s'ajoute ici, y compris les écarts aux s
   issue, ce qui le notifie par un canal qu'il a deja. Depuis l'exterieur dans les deux
   cas, ce qui est le point : un mail envoye par le serveur ne partirait pas s'il tombe.
   A reevaluer si Baptiste veut une notification par telephone.
+- **Les dates d'agregat se lisent en heure de Paris**, `AT TIME ZONE 'Europe/Paris'`,
+  et non dans le fuseau de la session. `max(maj)::date` prenait UTC : entre minuit et
+  1 h a Paris -- deux heures en ete -- il rendait la veille, alors que `fin_du_jour`
+  et le calcul en masse raisonnent deja en heure francaise. L'agregat etait borne a
+  minuit heure de Paris et les prix de cette heure-la n'entraient dans **aucun**
+  agregat, quatre fois par nuit depuis le Jalon 2. Trouve par deux tests
+  d'integration qui ont echoue a 23 h 51 UTC le 01/12/2026, pas par relecture.

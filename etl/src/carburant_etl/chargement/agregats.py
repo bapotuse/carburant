@@ -205,9 +205,22 @@ def jours_a_calculer(
     moins de 30 jours : c'est la fenetre au-dela de laquelle un prix est perime.
     """
     with connexion.cursor() as curseur:
+        # **En heure de Paris, et non dans le fuseau de la session.** Les journees
+        # de ce projet sont des journees francaises : `fin_du_jour` le dit, et le
+        # calcul en masse convertit deja. Ici, `maj::date` prenait le fuseau de la
+        # connexion, UTC en pratique.
+        #
+        # Consequence, trouvee par deux tests d'integration qui ont echoue a 23 h 51
+        # UTC le 01/12/2026 : entre minuit et 1 h a Paris -- deux heures en ete --
+        # la date UTC est encore celle de la veille. `dernier` valait donc hier,
+        # l'agregat etait calcule jusqu'a minuit heure de Paris, et **les prix
+        # collectes dans cette heure-la n'entraient dans aucun agregat**. La
+        # collecte tourne toutes les quinze minutes : cela arrivait quatre fois par
+        # nuit, toutes les nuits, depuis le Jalon 2.
         curseur.execute(
             """
-            SELECT min(maj)::date, max(maj)::date
+            SELECT min(maj AT TIME ZONE 'Europe/Paris')::date,
+                   max(maj AT TIME ZONE 'Europe/Paris')::date
               FROM marts.fact_prix
              WHERE maj <= now()
             """
