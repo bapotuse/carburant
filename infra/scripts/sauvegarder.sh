@@ -9,6 +9,10 @@
 #   sauvegarder        ecrit le dump, puis applique la rotation.
 #   restaurer-a-blanc  rejoue la derniere sauvegarde dans une base temporaire,
 #                      compte ses lignes, et la supprime.
+#   agrandir           etend le systeme de fichiers racine au disque reellement
+#                      attache. A lancer APRES avoir agrandi le volume dans la
+#                      console Oracle : la console change la taille du disque, elle
+#                      ne touche pas a la partition ni au volume logique.
 #
 # Le format est `custom` (-Fc) : compresse, et surtout restaurable **table par
 # table**. Un dump SQL en clair de 64 millions de lignes ne se restaure qu'en entier.
@@ -165,6 +169,37 @@ nettoyer() {
   df -hT / "$DEPOT" 2>/dev/null || df -hT /
   compose exec -T db psql -U "$UTILISATEUR" -d postgres -c \
     "SELECT datname, pg_size_pretty(pg_database_size(datname)) FROM pg_database ORDER BY pg_database_size(datname) DESC;"
+}
+
+# Agrandir le volume dans la console Oracle ne suffit pas : le disque grandit, mais
+# la partition, le groupe LVM et le systeme de fichiers gardent leur taille. Tant que
+# cette commande n'a pas tourne, `df` affiche exactement la meme chose qu'avant et on
+# croit que l'agrandissement a echoue.
+#
+# `oci-growfs` est fourni par les utilitaires OCI, presents dans l'image Oracle
+# Linux. Il ne fait que grandir : s'il n'y a rien a prendre, il le dit et sort.
+# Procedure officielle : docs.oracle.com, « Extending the Partition for a Boot
+# Volume » -- « extend the root partition and then grow the file system using the
+# oci-growfs operation ».
+agrandir() {
+  titre "Avant"
+  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS 2>/dev/null || true
+  df -hT / 2>/dev/null || true
+
+  titre "Extension"
+  if [ ! -x /usr/libexec/oci-growfs ]; then
+    echo "oci-growfs absent : installer le paquet oci-utils." >&2
+    exit 1
+  fi
+  /usr/libexec/oci-growfs -y
+
+  titre "Apres"
+  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS 2>/dev/null || true
+  df -hT / 2>/dev/null || true
+  echo "libre sur / : $(place_libre_mo /) Mo"
+  echo
+  echo "Si la taille n'a pas bouge : le volume n'a pas ete agrandi dans la console,"
+  echo "ou l'agrandissement est encore en cours (etat PROVISIONING)."
 }
 
 mesurer() {
@@ -406,5 +441,7 @@ case "${1:-sauvegarder}" in
   mesurer) mesurer ;;
   sauvegarder) sauvegarder ;;
   restaurer-a-blanc) restaurer_a_blanc ;;
-  *) echo "usage: $0 {nettoyer|mesurer|sauvegarder|restaurer-a-blanc}" >&2; exit 2 ;;
+  agrandir) agrandir ;;
+  *) echo "usage: $0 {nettoyer|mesurer|sauvegarder|restaurer-a-blanc|agrandir}" >&2
+     exit 2 ;;
 esac
