@@ -162,7 +162,7 @@ nettoyer() {
   fi
 
   titre "La place"
-  df -h / "$DEPOT" 2>/dev/null || df -h /
+  df -hT / "$DEPOT" 2>/dev/null || df -hT /
   compose exec -T db psql -U "$UTILISATEUR" -d postgres -c \
     "SELECT datname, pg_size_pretty(pg_database_size(datname)) FROM pg_database ORDER BY pg_database_size(datname) DESC;"
 }
@@ -173,14 +173,14 @@ mesurer() {
   # n'occupe pas toujours tout le disque. S'il reste de la place non allouee dans le
   # groupe, on peut agrandir sans rien payer ni rien deplacer. C'est la premiere
   # chose a savoir avant de parler de stockage objet a Baptiste.
-  lsblk 2>/dev/null || true
+  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS 2>/dev/null || true
   echo
   vgs 2>/dev/null || echo "pas de LVM"
   echo
   lvs 2>/dev/null || true
 
   titre "La place"
-  df -h / "$DEPOT" 2>/dev/null || df -h /
+  df -hT / "$DEPOT" 2>/dev/null || df -hT /
   echo "base : $(compose exec -T db psql -U "$UTILISATEUR" -d "$BASE" -tAc \
     "select pg_size_pretty(pg_database_size('$BASE'))")"
 
@@ -190,7 +190,7 @@ mesurer() {
   # systemes de fichiers : l'image Oracle Linux pose un volume `/var/oled` de 15 Go
   # pour ses diagnostics, qui est pris sur le meme disque de 50 Go et qu'on oublie
   # en ne lisant que la ligne de `/`.
-  df -h -x tmpfs -x devtmpfs 2>/dev/null || true
+  df -hT -x tmpfs -x devtmpfs -x overlay 2>/dev/null || true
   echo
   du -shx /var/lib/docker "$DEPOT" "$RACINE" /var/log /var/oled 2>/dev/null \
     | sort -rh || true
