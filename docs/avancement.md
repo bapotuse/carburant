@@ -130,7 +130,8 @@ prix sur la periode.
 | 5 | Trois secrets GitHub `VPS_HOST`, `VPS_USER`, `VPS_CLE_PRIVEE` | mise en ligne | ✅ fait le 25/11/2026 |
 | 8 | **Ouvrir le site sur son iPhone** et essayer « Ma position », en 4G et en wifi | confiance dans le parcours mobile réel | ⏳ demandé le 25/11 |
 | 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ❌ **plus nécessaire** : `surveillance.yml` fait le travail depuis GitHub, sans compte à créer |
-| 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
+| 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. **Gratuit, vérifié** : 20 Go et 50 000 requêtes/mois en Always Free. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
+| 11 | **Agrandir le disque du VPS** — de 50 Go à 150 ou 200, dans la console Oracle Cloud | une restauration complète, et une rotation de sauvegardes digne de ce nom | ⏳ demandé le 02/12. **Gratuit, vérifié** : Oracle donne 200 Go de Block Volume, boot et block confondus. Le VPS en utilise 50 et il reste 3,3 Go libres sur `/` |
 | 7 | Compte PyPI + 2FA | publier le paquet MCP sous son nom court | 🔜 utile, pas bloquant : `uvx` marche deja depuis le dépôt git |
 | 9 | **[VALIDATION] Nom du paquet MCP** | — | ✅ **`prix-carburant-mcp`**, validé le 28/11/2026 (« ok » sur la recommandation) |
 
@@ -378,6 +379,40 @@ refluer tout le texte chez un visiteur au cache froid — jamais chez nous.
 Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le document de compréhension.
 
 ## Journal
+
+- **2026-12-02 (fin) — « Qu'est-ce qui est gratuit ? », et le disque faisait 50 Go.**
+  Baptiste a pose la bonne question devant mes deux propositions de copie hors du
+  VPS. J'avais ecrit « 20 Go gratuits » de memoire. Deux mesures plus tard, la
+  reponse est plus interessante que prevu.
+  **Le VPS a 50 Go de disque, pas 30.** Le volume logique monte sur `/` n'en prend
+  que 29,5. Le reste est `/var/oled`, le volume de diagnostic de l'image Oracle
+  Linux : **15 Go immobilises pour 388 Mo utilises**. Je l'avais sous les yeux depuis
+  une semaine en ne lisant que la ligne de `df /`. Il est en XFS, qui **ne se reduit
+  pas** : le recuperer voudrait dire supprimer le volume, donc une operation
+  destructive pour trois fois moins de place qu'en agrandissant.
+  **Et Oracle offre 200 Go, boot et block confondus**, dans la region d'origine --
+  lu sur la page Always Free officielle, apres avoir constate que les resultats de
+  recherche n'etaient que des blogs tiers et ajoute `docs.oracle.com` a la politique
+  reseau. Le VPS en utilise 50. Agrandir ne coute rien, ne detruit rien, et c'est la
+  **seule** option qui rende une restauration complete possible : 3,3 Go libres ne
+  le permettent pas, et c'est exactement ce qui a fait echouer l'essai d'hier.
+  **La copie hors du VPS reste l'Object Storage** : 20 Go et 50 000 requetes par
+  mois, soit une quarantaine de dumps et tres largement un envoi par jour. Les cinq
+  sauvegardes de volume Always Free sont gratuites elles aussi, mais ce sont des
+  instantanes du disque entier : on n'en extrait pas une table.
+  **Les quotas sont par compte, et je ne vois pas sa console.** Un volume orphelin
+  d'une instance supprimee consommerait ces 200 Go sans que rien ici ne le montre.
+  C'est dit dans la question plutot que suppose.
+  **Un faux soupcon, verifie avant d'etre annonce** : `/var/lib/docker` pese 12 Go et
+  la place libre baissait a chaque poussee ; j'ai cru a des images qui
+  s'accumulaient. Le deploiement les nettoie deja (`docker image prune`), et ces
+  12 Go contiennent surtout le volume de la base. La mesure ventile desormais les
+  deux, parce que cette confusion-la menait a nettoyer au mauvais endroit.
+  **Et la case des sauvegardes est cochee** : la restauration a blanc est passee le
+  01/12 a 23 h 48 -- dump relu en 191 s, 19 026 stations, 3 822 791 agregats, 243
+  partitions, et **189 stations retrouvees autour du Prado par PostGIS**. C'est cette
+  derniere ligne qui compte : compter des lignes ne dit pas que les index ont suivi.
+
 
 - **2026-12-02 (suite) — Le disque du VPS est monte a 100 %, et c'est ma restauration
   a blanc qui l'a rempli.**
