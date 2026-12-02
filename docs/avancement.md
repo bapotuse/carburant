@@ -129,7 +129,8 @@ prix sur la periode.
 | 4 | Nom de domaine | mise en ligne | ✅ `carburant.144-24-195-97.sslip.io`, gratuit et sans inscription. Un vrai `.fr` reste possible plus tard : une ligne à changer |
 | 5 | Trois secrets GitHub `VPS_HOST`, `VPS_USER`, `VPS_CLE_PRIVEE` | mise en ligne | ✅ fait le 25/11/2026 |
 | 8 | **Ouvrir le site sur son iPhone** et essayer « Ma position », en 4G et en wifi | confiance dans le parcours mobile réel | ⏳ demandé le 25/11 |
-| 6 | Compte healthchecks.io | Jalon 6 : alertes | 🔜 plus tard |
+| 6 | ~~Compte healthchecks.io~~ | Jalon 6 : alertes | ❌ **plus nécessaire** : `surveillance.yml` fait le travail depuis GitHub, sans compte à créer |
+| 10 | **Copie des sauvegardes hors du VPS** — un compartiment Oracle Object Storage et une clé d'accès S3, puis deux secrets GitHub | la sauvegarde survit à la perte du VPS | ⏳ demandé le 02/12. Le code d'envoi **n'est pas écrit** : coder contre une API qu'on ne peut pas essayer est interdit par `CLAUDE.md`. Il le sera dès que la clé existera |
 | 7 | Compte PyPI + 2FA | publier le paquet MCP sous son nom court | 🔜 utile, pas bloquant : `uvx` marche deja depuis le dépôt git |
 | 9 | **[VALIDATION] Nom du paquet MCP** | — | ✅ **`prix-carburant-mcp`**, validé le 28/11/2026 (« ok » sur la recommandation) |
 
