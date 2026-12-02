@@ -294,6 +294,52 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  ios:
+    name: Le site dans Safari, sur l'appareil de test reel
+    needs: deploiement
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Installer les dependances
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Installer WebKit
+        # **WebKit, pas Chromium.** Les 183 captures tournent sur Chromium aux
+        # dimensions de l'iPhone SE : la mise en page y est juste, le moteur n'est
+        # pas le bon. Le zoom au focus des champs, `env(safe-area-inset-*)`,
+        # l'absence de `navigator.vibrate` et la politique de geolocalisation d'iOS
+        # ne se voient que sur ce moteur-la, et l'appareil de test reel du projet
+        # est un iPhone.
+        working-directory: web
+        run: pnpm exec playwright install --with-deps webkit
+
+      - name: Le parcours dans Safari, contre la production
+        # Contre la production, et pas en local, pour une raison precise : iOS
+        # n'accorde la geolocalisation qu'a une **origine securisee**. `127.0.0.1`
+        # en est une par convention, `https://` en est une pour de vrai. On teste
+        # donc la situation de Baptiste, pas une approximation.
+        #
+        # Le 02/12/2026 il a confirme a la main que « Ma position » marchait sur son
+        # iPhone. Ce job existe pour que cela reste vrai sans qu'il le reverifie :
+        # une verification qu'une personne doit rejouer n'est pas une verification.
+        working-directory: web
+        env:
+          BASE_URL: ${{ vars.CARBURANT_SITE_URL || env.SITE_PAR_DEFAUT }}
+        run: pnpm ios
+
   mcp-distant:
     name: Le connecteur MCP distant, avec un vrai client
     needs: deploiement

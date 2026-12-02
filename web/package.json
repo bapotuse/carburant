@@ -23,7 +23,8 @@
     "generer-client": "openapi-typescript openapi.json -o app/api/genere/schema.d.ts",
     "icones": "node scripts/icones.mjs",
     "budget": "node scripts/budget-js.mjs",
-    "lighthouse": "node scripts/lighthouse.mjs"
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "ios": "playwright test --config playwright.safari.config.ts --trace off"
   },
   "dependencies": {
     "@fontsource-variable/literata": "5.3.0",

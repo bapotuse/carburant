@@ -94,6 +94,22 @@ captures: ## Produit les captures mobiles dans docs/captures/$(JALON)/
 captures-brutes:
 	cd web && JALON=$(JALON) pnpm captures
 
+# --------------------------------------------------------------------------- iOS
+ios: ## Joue le parcours dans WebKit, le moteur de Safari
+	@# Les 183 captures tournent sur Chromium aux dimensions de l'iPhone SE : la
+	@# mise en page y est juste, le moteur n'est pas le bon. Cette suite-la tourne
+	@# sur WebKit, et verifie ce que seul WebKit peut dire -- zoom au focus des
+	@# champs, safe-area-inset, absence de navigator.vibrate, geolocalisation.
+	@#
+	@# WebKit n'est pas dans l'image de base : `pnpm exec playwright install webkit`
+	@# le pose, et il faut ses bibliotheques systeme (`install-deps webkit`).
+	@#
+	@# Le conteneur `web` est arrete le temps de la suite : il occupe le port 3000,
+	@# qui est le seul que `API_ORIGINES_AUTORISEES` autorise.
+	$(PNPM) build
+	-$(COMPOSE) stop web
+	cd web && pnpm ios; etat=$$?; cd .. ; $(COMPOSE) start web || true; exit $$etat
+
 # ----------------------------------------------------------------- contrat d'API
 openapi: ## Ecrit le schema OpenAPI dans web/openapi.json
 	@# Le saut de ligne final n'est pas cosmetique : `end-of-file-fixer` de

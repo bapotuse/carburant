@@ -57,3 +57,7 @@ docs/captures/**/*.png
 
 # Captures produites sans JALON : serie de travail, jamais commitee.
 docs/captures/courant/
+docs/captures/.playwright-ios/
+# Caches d'outillage poses dans le depot par inadvertance (WebKit de Playwright
+# s'y est retrouve le 02/12 : le hook check-added-large-files l'a arrete).
+.cache/
