@@ -368,6 +368,23 @@ Sortie : Baptiste peut présenter le projet avec l'URL, le dépôt et le documen
 
 ## Journal
 
+- **2026-12-02 — Un defaut de production trouve par hasard a 23 h 51 UTC.**
+  Deux tests d'integration ont echoue en CI alors qu'ils passaient toute la journee.
+  Ce n'est pas le hasard, c'est l'heure. `jours_a_calculer` lisait
+  `max(maj)::date`, donc **dans le fuseau de la session** -- UTC en pratique -- quand
+  tout le reste du calcul raisonne en heure francaise. Entre minuit et 1 h a Paris
+  (deux heures en ete), la date UTC est encore celle de la veille : l'agregat etait
+  borne a minuit heure de Paris, et **les prix collectes dans cette heure-la
+  n'entraient dans aucun agregat**. Quatre fois par nuit, toutes les nuits, depuis le
+  Jalon 2.
+  **Le premier test ecrit pour le verrouiller ne prouvait rien** : il placait le prix
+  a 00 h 30 heure de Paris, mais l'horodatage atterrissait a 00 h 30 UTC, ou les deux
+  dates coincident -- il passait avec le defaut en place. Reecrit a 23 h 30 UTC,
+  c'est-a-dire exactement la tranche ou les deux divergent, et verifie en remettant
+  le defaut. Il ne depend pas de l'heure a laquelle la suite tourne, sans quoi ce
+  defaut ne serait attrape qu'une heure par nuit.
+  **140 tests d'integration** au vert contre un vrai PostGIS.
+
 - **2026-12-01 (fin) — Jalon 6 : sauvegardes, alerte, et deux pannes trouvees en
   faisant sonner les choses pour de vrai.**
   **L'alerte n'a jamais sonne n'est pas une alerte.** Un mode d'essai force le
